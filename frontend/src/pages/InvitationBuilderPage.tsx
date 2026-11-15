@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent, type Synthe
 import { Link, useBlocker, useParams, type BlockerFunction } from 'react-router-dom'
 import { api } from '../api/client'
 import { PageRenderer } from '../blocks/PageRenderer'
+import { CoEditorPanel } from '../editor/CoEditorPanel'
 import { createInvitationPersistence } from '../editor/persistence'
 import { CoverPhotoEditor } from '../editor/CoverPhotoEditor'
 import { GalleryPhotoEditor } from '../editor/GalleryPhotoEditor'
@@ -401,6 +402,7 @@ function InvitationBuilder({ id }: { id: string | undefined }) {
               ? <><label>확인 링크<input value={reviewUrl} readOnly onFocus={e => e.target.select()} /></label><div className="share-actions"><button type="button" disabled={reviewBusy} onClick={() => void copyReviewLink()}>링크 복사</button><a className="button-link" href={reviewUrl} target="_blank" rel="noreferrer">열어 보기</a><button type="button" className="secondary-button" disabled={reviewBusy} onClick={() => void revokeReviewLink()}>링크 끄기</button></div>{unsaved && <p className="editor-section-hint share-status-warn">저장하지 않은 변경 사항은 [저장]을 눌러야 링크에 보여요.</p>}</>
               : <button type="button" className="secondary-button" disabled={reviewBusy} onClick={() => void makeReviewLink()}>{reviewBusy ? '만드는 중...' : '확인 링크 만들기'}</button>}
             {reviewStatus && <p role="status" className="editor-section-hint">{reviewStatus}</p>}
+            <CoEditorPanel invitationId={invitation.id} />
           </section>
           <footer className="builder-panel-footer"><Link to={`/e/${invitation.id}/guests`}>참석 응답 · 방명록 관리</Link><p>저장 전 미리보기에서는 하객 응답을 전송하지 않습니다.</p></footer>
         </aside>

@@ -4,6 +4,8 @@ import { putPhoto } from '../editor/putPhoto'
 import type { PhotoUploadOptions } from '../editor/coverUpload'
 import type { RsvpMeal, RsvpSide } from '../blocks/rsvpOptions'
 import type {
+  CoEditorInvitePreview,
+  CoEditorStatus,
   GuestInvitation,
   GuestbookEntryItem,
   Invitation,
@@ -85,6 +87,20 @@ export const api = {
   issueReviewLink: (id: string) => request<{ token: string }>(`/api/invitations/${id}/review-link`, { method: 'POST' }),
 
   revokeReviewLink: (id: string) => request<void>(`/api/invitations/${id}/review-link`, { method: 'DELETE' }),
+
+  getCoEditor: (id: string) => request<CoEditorStatus>(`/api/invitations/${id}/co-editor`),
+
+  // Owner removes the co-editor, or the co-editor leaves.
+  removeCoEditor: (id: string) => request<void>(`/api/invitations/${id}/co-editor`, { method: 'DELETE' }),
+
+  openCoEditorInvite: (id: string) => request<{ token: string }>(`/api/invitations/${id}/co-editor/invite`, { method: 'POST' }),
+
+  revokeCoEditorInvite: (id: string) => request<void>(`/api/invitations/${id}/co-editor/invite`, { method: 'DELETE' }),
+
+  previewCoEditorInvite: (token: string) => request<CoEditorInvitePreview>(`/api/co-editor-invites/${encodeURIComponent(token)}`),
+
+  acceptCoEditorInvite: (token: string) =>
+    request<{ invitationId: string }>(`/api/co-editor-invites/${encodeURIComponent(token)}/accept`, { method: 'POST' }),
 
   getByReviewToken: (token: string) => request<GuestInvitation>(`/api/invitations/review/${encodeURIComponent(token)}`),
 

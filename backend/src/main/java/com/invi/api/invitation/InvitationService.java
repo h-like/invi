@@ -6,7 +6,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.invi.api.account.Member;
 import com.invi.api.account.MemberRepository;
 import com.invi.api.common.ConflictException;
-import com.invi.api.common.ForbiddenException;
 import com.invi.api.common.NotFoundException;
 import com.invi.api.common.StaleVersionException;
 import com.invi.api.media.MediaLifecycle;
@@ -39,6 +38,7 @@ public class InvitationService {
     /** Jackson 2 — matches Hibernate's JSON column mapping. See JacksonConfig. */
     private final ObjectMapper entityJsonMapper;
     private final MediaLifecycle lifecycle;
+    private final InvitationAccess access;
 
     @Transactional
     public InvitationDto create(UUID memberId, CreateInvitationRequest request) {
@@ -66,16 +66,17 @@ public class InvitationService {
                         .build();
 
         lifecycle.referencesChanged(Set.of(), MediaReferences.extract(invitation.getPageData()));
-        return toDto(invitationRepository.save(invitation));
+        return toDto(invitationRepository.save(invitation), InvitationRole.OWNER);
     }
 
     public InvitationDto findById(UUID memberId, UUID id) {
-        return toDto(getOwnedOrThrow(memberId, id));
+        return toDto(access.requireEditor(memberId, id), memberId);
     }
 
-    public List<InvitationDto> findAllOwnedBy(UUID memberId) {
-        return invitationRepository.findAllByMemberIdOrderByCreatedAtDesc(memberId).stream()
-                .map(this::toDto)
+    /** Invitations the member owns or co-edits. */
+    public List<InvitationDto> findAllEditableBy(UUID memberId) {
+        return invitationRepository.findAllEditableBy(memberId).stream()
+                .map(invitation -> toDto(invitation, memberId))
                 .toList();
     }
 
@@ -114,10 +115,10 @@ public class InvitationService {
     public InvitationDto updatePageData(
             UUID memberId, UUID id, tools.jackson.databind.JsonNode pageData, Long expectedVersion) {
         lifecycle.lock();
-        Invitation invitation = getOwnedOrThrow(memberId, id);
+        Invitation invitation = access.requireEditor(memberId, id);
         // Every invitation write takes the lock above, so this check cannot race another save.
         if (!Objects.equals(invitation.getVersion(), expectedVersion)) {
-            throw new StaleVersionException();
+            throw staleFor(invitation, memberId);
         }
         JsonNode nextPageData = toEntityJson(pageData);
         Set<String> languageKeys = MediaReferences.extract(invitation.getLangVariants());
@@ -125,8 +126,11 @@ public class InvitationService {
         Set<String> after = new HashSet<>(MediaReferences.extract(nextPageData));
         after.addAll(languageKeys);
         lifecycle.referencesChanged(before, after);
+        if (!Objects.equals(invitation.getPageData(), nextPageData)) {
+            invitation.markSavedBy(memberRepository.getReferenceById(memberId));
+        }
         invitation.updatePageData(nextPageData);
-        return flushedDto(invitation);
+        return flushedDto(invitation, memberId);
     }
 
     /** Jackson 3 (HTTP request) -> Jackson 2 (entity/Hibernate) via the JSON text they both agree on. */
@@ -142,27 +146,36 @@ public class InvitationService {
     @Transactional
     public InvitationDto updateWeddingDate(UUID memberId, UUID id, LocalDate weddingDate) {
         lifecycle.lock();
-        Invitation invitation = getOwnedOrThrow(memberId, id);
+        Invitation invitation = access.requireEditor(memberId, id);
+        if (!Objects.equals(invitation.getWeddingDate(), weddingDate)) {
+            invitation.markSavedBy(memberRepository.getReferenceById(memberId));
+        }
         invitation.updateWeddingDate(weddingDate);
-        return flushedDto(invitation);
+        return flushedDto(invitation, memberId);
     }
 
     @Transactional
     public InvitationDto publish(UUID memberId, UUID id) {
         lifecycle.lock();
-        Invitation invitation = getOwnedOrThrow(memberId, id);
+        Invitation invitation = access.requireEditor(memberId, id);
         lifecycle.assertUsable(MediaReferences.ofInvitation(invitation));
+        if (invitation.getStatus() != InvitationStatus.PUBLISHED) {
+            invitation.markSavedBy(memberRepository.getReferenceById(memberId));
+        }
         invitation.publish();
-        return flushedDto(invitation);
+        return flushedDto(invitation, memberId);
     }
 
     /** Idempotent: unpublishing a draft changes nothing, so its version stays put. */
     @Transactional
     public InvitationDto unpublish(UUID memberId, UUID id) {
         lifecycle.lock();
-        Invitation invitation = getOwnedOrThrow(memberId, id);
+        Invitation invitation = access.requireEditor(memberId, id);
+        if (invitation.getStatus() != InvitationStatus.DRAFT) {
+            invitation.markSavedBy(memberRepository.getReferenceById(memberId));
+        }
         invitation.unpublish();
-        return flushedDto(invitation);
+        return flushedDto(invitation, memberId);
     }
 
     /**
@@ -181,7 +194,7 @@ public class InvitationService {
     @Transactional
     public ReviewLinkDto issueReviewLink(UUID memberId, UUID id) {
         lifecycle.lock();
-        Invitation invitation = getOwnedOrThrow(memberId, id);
+        Invitation invitation = access.requireEditor(memberId, id);
         if (invitation.getReviewToken() != null) {
             return new ReviewLinkDto(invitation.getReviewToken());
         }
@@ -197,40 +210,39 @@ public class InvitationService {
     @Transactional
     public void revokeReviewLink(UUID memberId, UUID id) {
         lifecycle.lock();
-        getOwnedOrThrow(memberId, id);
+        access.requireEditor(memberId, id);
         invitationRepository.updateReviewToken(id, null);
     }
 
-    private static String newReviewToken() {
+    static String newReviewToken() {
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
-    private Invitation getOrThrow(UUID id) {
-        return invitationRepository
-                .findById(id)
-                .orElseThrow(() -> new NotFoundException("청첩장을 찾을 수 없습니다: " + id));
-    }
-
-    private Invitation getOwnedOrThrow(UUID memberId, UUID id) {
-        Invitation invitation = getOrThrow(id);
-        if (!invitation.getMember().getId().equals(memberId)) {
-            throw new ForbiddenException("본인 소유의 청첩장만 접근할 수 있습니다.");
+    /** Names the other person when they saved the newer copy; another tab of the caller stays generic. */
+    private static StaleVersionException staleFor(Invitation invitation, UUID memberId) {
+        Member savedBy = invitation.getLastSavedBy();
+        if (savedBy == null || savedBy.getId().equals(memberId)) {
+            return new StaleVersionException();
         }
-        return invitation;
+        return StaleVersionException.savedBy(savedBy.getName());
     }
 
     /**
      * Hibernate bumps the version at flush, normally after this method returns. Flush first so
      * the response carries the new version; otherwise the editor's next save would look stale.
      */
-    private InvitationDto flushedDto(Invitation invitation) {
+    private InvitationDto flushedDto(Invitation invitation, UUID memberId) {
         invitationRepository.flush();
-        return toDto(invitation);
+        return toDto(invitation, memberId);
     }
 
-    private InvitationDto toDto(Invitation invitation) {
+    private InvitationDto toDto(Invitation invitation, UUID memberId) {
+        return toDto(invitation, InvitationAccess.isOwner(invitation, memberId) ? InvitationRole.OWNER : InvitationRole.EDITOR);
+    }
+
+    private InvitationDto toDto(Invitation invitation, InvitationRole role) {
         return new InvitationDto(
                 invitation.getId(),
                 invitation.getSlug(),
@@ -241,7 +253,8 @@ public class InvitationService {
                 toRawJson(invitation.getPageData()),
                 toRawJson(invitation.getLangVariants()),
                 invitation.getVersion(),
-                invitation.getReviewToken());
+                invitation.getReviewToken(),
+                role);
     }
 
     private static String toRawJson(JsonNode node) {

@@ -14,6 +14,8 @@ public record InvitationDto(
         @JsonRawValue String pageData,
         @JsonRawValue String langVariants,
         Long version,
-        /** Private review link key; null until the owner makes one. Owner-only DTO. */
-        String reviewToken) {
+        /** Private review link key; null until the owner or co-editor makes one. Editors-only DTO. */
+        String reviewToken,
+        /** The caller's role, so the editor can show owner-only controls (co-editor management). */
+        InvitationRole role) {
 }

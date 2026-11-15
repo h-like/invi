@@ -42,6 +42,7 @@ class InvitationExpiryTransactionsIntegrationTest {
     @Autowired private MediaAssetRepository mediaAssets;
     @Autowired private MemberRepository members;
     @Autowired private TemplateRepository templates;
+    @Autowired private InvitationCollaboratorRepository collaborators;
     @Autowired private EntityManager entityManager;
 
     private Member member;
@@ -68,6 +69,9 @@ class InvitationExpiryTransactionsIntegrationTest {
         guestbook.save(GuestbookEntry.builder().invitation(expired).author("a").message("m").build()).softDelete();
         mediaAssets.save(MediaAsset.builder().invitation(expired).type(MediaType.GALLERY)
                 .r2Key("invitations/" + expired.getId() + "/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.jpg").build());
+        Member partner = members.save(Member.builder().provider(AuthProvider.KAKAO).providerId("expiry-" + UUID.randomUUID())
+                .email("partner@example.invalid").name("partner").build());
+        collaborators.save(InvitationCollaborator.of(expired, partner));
         entityManager.flush();
         entityManager.clear();
 
@@ -76,6 +80,7 @@ class InvitationExpiryTransactionsIntegrationTest {
         entityManager.clear();
 
         assertThat(invitations.findById(expired.getId())).isEmpty();
+        assertThat(collaborators.findByInvitationId(expired.getId())).isEmpty();
         assertThat(rsvps.findByInvitationIdOrderByCreatedAtDescIdDesc(expired.getId())).isEmpty();
         assertThat(mediaAssets.findR2KeysByInvitationId(expired.getId())).isEmpty();
         assertThat(guestbook.findAll()).noneMatch(entry -> entry.getInvitation().getId().equals(expired.getId()));

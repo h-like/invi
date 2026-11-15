@@ -27,8 +27,10 @@ public class GlobalExceptionHandler {
     /** Our own version check, or Hibernate's @Version catching a write that slipped past it. */
     @ExceptionHandler({StaleVersionException.class, OptimisticLockingFailureException.class})
     public ResponseEntity<ErrorResponse> handleStaleVersion(RuntimeException ex) {
+        // Our own check may name who saved first; Hibernate's message is internal, never shown.
+        String message = ex instanceof StaleVersionException ? ex.getMessage() : StaleVersionException.MESSAGE;
         return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(new ErrorResponse(StaleVersionException.MESSAGE, StaleVersionException.CODE, Instant.now()));
+                .body(new ErrorResponse(message, StaleVersionException.CODE, Instant.now()));
     }
 
     @ExceptionHandler(ConflictException.class)

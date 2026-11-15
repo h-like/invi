@@ -5,6 +5,7 @@ import com.invi.api.common.GuestWriteRateLimiter;
 import com.invi.api.common.NotFoundException;
 import com.invi.api.invitation.GuestPageView;
 import com.invi.api.invitation.Invitation;
+import com.invi.api.invitation.InvitationAccess;
 import com.invi.api.invitation.InvitationRepository;
 import com.invi.api.invitation.InvitationStatus;
 import java.util.List;
@@ -20,6 +21,7 @@ public class GuestbookService {
     private final GuestbookEntryRepository guestbookEntryRepository;
     private final InvitationRepository invitationRepository;
     private final GuestWriteRateLimiter rateLimiter;
+    private final InvitationAccess access;
 
     public GuestbookEntryDto submit(UUID invitationId, CreateGuestbookRequest request, String clientAddress) {
         Invitation invitation =
@@ -64,9 +66,9 @@ public class GuestbookService {
         return entries(invitationId);
     }
 
-    /** Owner-only: every live entry, whether or not the guestbook is currently shown to guests. */
+    /** The couple only (owner or co-editor): every live entry, whether or not the guestbook is currently shown to guests. */
     public List<GuestbookEntryDto> findForOwner(UUID memberId, UUID invitationId) {
-        getOwnedOrThrow(memberId, invitationId);
+        access.requireEditor(memberId, invitationId);
         return entries(invitationId);
     }
 
@@ -78,7 +80,7 @@ public class GuestbookService {
 
     @Transactional
     public void delete(UUID memberId, UUID invitationId, UUID entryId) {
-        getOwnedOrThrow(memberId, invitationId);
+        access.requireEditor(memberId, invitationId);
 
         GuestbookEntry entry =
                 guestbookEntryRepository
@@ -88,17 +90,6 @@ public class GuestbookService {
             throw new NotFoundException("방명록을 찾을 수 없습니다: " + entryId);
         }
         entry.softDelete();
-    }
-
-    private Invitation getOwnedOrThrow(UUID memberId, UUID invitationId) {
-        Invitation invitation =
-                invitationRepository
-                        .findById(invitationId)
-                        .orElseThrow(() -> new NotFoundException("청첩장을 찾을 수 없습니다: " + invitationId));
-        if (!invitation.getMember().getId().equals(memberId)) {
-            throw new ForbiddenException("본인 소유의 청첩장만 접근할 수 있습니다.");
-        }
-        return invitation;
     }
 
     private GuestbookEntryDto toDto(GuestbookEntry entry) {

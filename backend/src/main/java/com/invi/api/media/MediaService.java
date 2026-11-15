@@ -1,10 +1,9 @@
 package com.invi.api.media;
 
-import com.invi.api.common.ForbiddenException;
 import com.invi.api.common.NotFoundException;
 import com.invi.api.common.StorageUnavailableException;
 import com.invi.api.invitation.Invitation;
-import com.invi.api.invitation.InvitationRepository;
+import com.invi.api.invitation.InvitationAccess;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
@@ -40,7 +39,7 @@ public class MediaService {
     private static final Duration UPLOAD_URL_TTL = Duration.ofMinutes(5);
 
     private final MediaAssetRepository mediaAssetRepository;
-    private final InvitationRepository invitationRepository;
+    private final InvitationAccess access;
     private final ObjectProvider<S3Presigner> presignerProvider;
     private final ObjectProvider<S3Client> s3ClientProvider;
     private final MediaLifecycle lifecycle;
@@ -51,7 +50,7 @@ public class MediaService {
 
     public MediaService(
             MediaAssetRepository mediaAssetRepository,
-            InvitationRepository invitationRepository,
+            InvitationAccess access,
             ObjectProvider<S3Presigner> presignerProvider,
             ObjectProvider<S3Client> s3ClientProvider,
             MediaLifecycle lifecycle,
@@ -60,7 +59,7 @@ public class MediaService {
             @Value("${invi.r2.bucket:invi-media}") String bucket,
             @Value("${invi.r2.public-base-url:}") String publicBaseUrl) {
         this.mediaAssetRepository = mediaAssetRepository;
-        this.invitationRepository = invitationRepository;
+        this.access = access;
         this.presignerProvider = presignerProvider;
         this.s3ClientProvider = s3ClientProvider;
         this.lifecycle = lifecycle;
@@ -73,7 +72,7 @@ public class MediaService {
     @Transactional
     public PresignUploadResponse presignUpload(UUID memberId, UUID invitationId, PresignUploadRequest request) {
         lifecycle.lock();
-        getOwnedOrThrow(memberId, invitationId);
+        access.requireEditor(memberId, invitationId);
         String extension = extensionFor(request.contentType());
         if (request.contentLength() == null || request.contentLength() <= 0
                 || request.contentLength() > MAX_UPLOAD_BYTES) {
@@ -107,7 +106,7 @@ public class MediaService {
     @Transactional
     public MediaAssetDto attach(UUID memberId, UUID invitationId, AttachMediaRequest request) {
         lifecycle.lock();
-        Invitation invitation = getOwnedOrThrow(memberId, invitationId);
+        Invitation invitation = access.requireEditor(memberId, invitationId);
         String expectedContentType = contentTypeForKey(invitationId, request.r2Key());
         requirePublicBaseUrl();
         lifecycle.assertUsable(Set.of(request.r2Key()));
@@ -124,21 +123,21 @@ public class MediaService {
     }
 
     public List<MediaAssetDto> list(UUID memberId, UUID invitationId) {
-        getOwnedOrThrow(memberId, invitationId);
+        access.requireEditor(memberId, invitationId);
         return mediaAssetRepository.findByInvitationIdOrderBySortOrderAsc(invitationId).stream()
                 .map(this::toDto)
                 .toList();
     }
 
     public MediaCleanupReport previewCleanup(UUID memberId, UUID invitationId) {
-        getOwnedOrThrow(memberId, invitationId);
+        access.requireEditor(memberId, invitationId);
         return cleanupService.preview(invitationId);
     }
 
     @Transactional
     public void delete(UUID memberId, UUID invitationId, UUID mediaId) {
         lifecycle.lock();
-        getOwnedOrThrow(memberId, invitationId);
+        access.requireEditor(memberId, invitationId);
         MediaAsset asset =
                 mediaAssetRepository
                         .findById(mediaId)
@@ -148,17 +147,6 @@ public class MediaService {
         }
 
         lifecycle.requestDeletion(asset.getR2Key());
-    }
-
-    private Invitation getOwnedOrThrow(UUID memberId, UUID invitationId) {
-        Invitation invitation =
-                invitationRepository
-                        .findById(invitationId)
-                        .orElseThrow(() -> new NotFoundException("청첩장을 찾을 수 없습니다: " + invitationId));
-        if (!invitation.getMember().getId().equals(memberId)) {
-            throw new ForbiddenException("본인 소유의 청첩장만 접근할 수 있습니다.");
-        }
-        return invitation;
     }
 
     private String publicUrl(String key) {

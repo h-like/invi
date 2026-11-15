@@ -66,6 +66,7 @@ class MediaServiceTest {
     @Mock private S3Client s3Client;
     @Mock private MediaLifecycle lifecycle;
     @Mock private MediaCleanupService cleanupService;
+    @Mock private com.invi.api.invitation.InvitationCollaboratorRepository collaboratorRepository;
 
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-28T08:00:00Z"), ZoneOffset.UTC);
 
@@ -76,7 +77,7 @@ class MediaServiceTest {
         mediaService =
                 new MediaService(
                         mediaAssetRepository,
-                        invitationRepository,
+                        new com.invi.api.invitation.InvitationAccess(invitationRepository, collaboratorRepository),
                         presignerProvider,
                         s3ClientProvider,
                         lifecycle,
@@ -318,7 +319,7 @@ class MediaServiceTest {
     @ValueSource(strings = {"", " ", "/relative", "ftp://media.example.com", "https://", "https://media.example.com?q=x"})
     void presign_rejectsInvalidPublicUrl(String baseUrl) {
         givenOwnedInvitation();
-        MediaService service = new MediaService(mediaAssetRepository, invitationRepository,
+        MediaService service = new MediaService(mediaAssetRepository, new com.invi.api.invitation.InvitationAccess(invitationRepository, collaboratorRepository),
                 presignerProvider, s3ClientProvider, lifecycle, cleanupService, clock, "invi-media", baseUrl);
         assertThatThrownBy(() -> service.presignUpload(validationOwner, validationInvitation,
                 new PresignUploadRequest("x", "image/jpeg", MediaType.COVER, 1L)))

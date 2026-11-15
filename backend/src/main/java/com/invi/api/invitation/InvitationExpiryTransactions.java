@@ -24,12 +24,14 @@ public class InvitationExpiryTransactions {
     private final RsvpRepository rsvps;
     private final GuestbookEntryRepository guestbook;
     private final MediaAssetRepository mediaAssets;
+    private final InvitationCollaboratorRepository collaborators;
     private final MediaLifecycle lifecycle;
 
     public InvitationExpiryTransactions(InvitationRepository invitations, RsvpRepository rsvps,
-            GuestbookEntryRepository guestbook, MediaAssetRepository mediaAssets, MediaLifecycle lifecycle) {
+            GuestbookEntryRepository guestbook, MediaAssetRepository mediaAssets,
+            InvitationCollaboratorRepository collaborators, MediaLifecycle lifecycle) {
         this.invitations = invitations; this.rsvps = rsvps; this.guestbook = guestbook;
-        this.mediaAssets = mediaAssets; this.lifecycle = lifecycle;
+        this.mediaAssets = mediaAssets; this.collaborators = collaborators; this.lifecycle = lifecycle;
     }
 
     @Transactional(readOnly = true)
@@ -53,6 +55,7 @@ public class InvitationExpiryTransactions {
         rsvps.deleteAllByInvitationId(id);
         guestbook.deleteAllByInvitationId(id);
         mediaAssets.deleteAllByInvitationId(id);
+        collaborators.deleteAllByInvitationId(id);
         invitations.delete(invitation);
         return true;
     }

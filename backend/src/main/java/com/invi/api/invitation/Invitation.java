@@ -90,6 +90,19 @@ public class Invitation extends BaseEntity {
     @Column(name = "review_token", unique = true, length = 64)
     private String reviewToken;
 
+    /**
+     * Single-use key to the co-editor invite page ({@code /join/{token}}). Like
+     * {@link #reviewToken}, written only through {@link InvitationRepository#updateCoEditorInviteToken}
+     * so opening or closing an invite never makes another tab's save stale.
+     */
+    @Column(name = "co_editor_invite_token", unique = true, length = 64)
+    private String coEditorInviteToken;
+
+    /** Who made the last change (owner or co-editor); a stale save is told who saved first. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "last_saved_by_id")
+    private Member lastSavedBy;
+
     public void publish() {
         this.status = InvitationStatus.PUBLISHED;
     }
@@ -97,4 +110,13 @@ public class Invitation extends BaseEntity {
     /** Back to a draft: the public link stops working, RSVPs and guestbook entries are kept. */
     public void unpublish() {
         this.status = InvitationStatus.DRAFT;
-    }}
+    }
+
+    /**
+     * Call only when the write really changes something: setting it on a no-op save would itself
+     * bump {@link #version} and make the other person's next save stale for nothing.
+     */
+    public void markSavedBy(Member member) {
+        this.lastSavedBy = member;
+    }
+}

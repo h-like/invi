@@ -36,12 +36,14 @@ class GuestbookServiceTest {
     @Mock private GuestbookEntryRepository guestbookEntryRepository;
     @Mock private InvitationRepository invitationRepository;
     @Mock private GuestWriteRateLimiter rateLimiter;
+    @Mock private com.invi.api.invitation.InvitationCollaboratorRepository collaboratorRepository;
 
     private GuestbookService guestbookService;
 
     @BeforeEach
     void setUp() {
-        guestbookService = new GuestbookService(guestbookEntryRepository, invitationRepository, rateLimiter);
+        guestbookService = new GuestbookService(guestbookEntryRepository, invitationRepository, rateLimiter,
+                new com.invi.api.invitation.InvitationAccess(invitationRepository, collaboratorRepository));
     }
 
     private static Member ownerWithId(UUID id) {

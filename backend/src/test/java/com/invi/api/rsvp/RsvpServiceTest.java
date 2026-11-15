@@ -36,12 +36,14 @@ class RsvpServiceTest {
     @Mock private RsvpRepository rsvpRepository;
     @Mock private InvitationRepository invitationRepository;
     @Mock private GuestWriteRateLimiter rateLimiter;
+    @Mock private com.invi.api.invitation.InvitationCollaboratorRepository collaboratorRepository;
 
     private RsvpService rsvpService;
 
     @BeforeEach
     void setUp() {
-        rsvpService = new RsvpService(rsvpRepository, invitationRepository, rateLimiter);
+        rsvpService = new RsvpService(rsvpRepository, invitationRepository, rateLimiter,
+                new com.invi.api.invitation.InvitationAccess(invitationRepository, collaboratorRepository));
     }
 
     private static Member ownerWithId(UUID id) {
