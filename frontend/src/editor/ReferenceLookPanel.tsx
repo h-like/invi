@@ -44,6 +44,8 @@ export function ReferenceLookPanel({ design, onApply }: { design: PageDesign; on
 
   async function choose(file: File | undefined) {
     if (!file) return
+    // Cleared at once so the same file can be picked again after a failed read.
+    if (inputRef.current) inputRef.current.value = ''
     controllerRef.current?.abort()
     const controller = new AbortController()
     controllerRef.current = controller

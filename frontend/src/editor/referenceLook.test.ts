@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { PageDesign } from '../api/types.ts'
 import { contrastRatio, DESIGN_PRESETS, getPageDesign, pageLook, sanitizeLook, themeLook } from './model.ts'
-import { analyzePalette, applySuggestion, canUndoSuggestion, extractPalette, hexToLab, readableAccent, suggestionFromColors, undoAfterApply } from './referenceLook.ts'
+import { analyzePalette, applySuggestion, canUndoSuggestion, checkReferenceFile, extractPalette, hexToLab, readableAccent, suggestionFromColors, undoAfterApply } from './referenceLook.ts'
 
 const preset = (theme: string) => DESIGN_PRESETS.find(p => p.design.theme === theme)!.design
 const current: PageDesign = { ...preset('classic'), fontSize: 'larger', look: { parts: { motion: 'reveal' }, tokens: { ground: '#112233' } } }
@@ -70,6 +70,23 @@ test('after the couple changes the design, undo is withdrawn and their version b
   assert.equal(canUndoSuggestion(null, first), false)
   const next = undoAfterApply(undo, edited, applySuggestion(edited, { theme: 'hanji' }))
   assert.equal(next.before, edited)
+})
+
+test('reference files are checked like photos but never told they are uploaded', () => {
+  assert.doesNotThrow(() => checkReferenceFile({ name: 'ref.heic', type: '', size: 1000 }))
+  const message = (file: { name: string; type: string; size: number }) => {
+    try { checkReferenceFile(file); return '' } catch (e) { return (e as Error).message }
+  }
+  const messages = [
+    message({ name: 'ref.png', type: 'image/png', size: 0 }),
+    message({ name: 'ref.png', type: 'image/png', size: 40 * 1024 * 1024 }),
+    message({ name: 'ref.gif', type: 'image/gif', size: 1000 }),
+  ]
+  assert.match(messages[1], /30MB/)
+  for (const text of messages) {
+    assert.ok(text)
+    assert.doesNotMatch(text, /올릴|업로드/)
+  }
 })
 
 function pixels(...areas: [string, number][]): Uint8ClampedArray {
