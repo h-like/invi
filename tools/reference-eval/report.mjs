@@ -14,6 +14,9 @@ const models = readdirSync(out).filter(f => /^answers-.*\.jsonl$/.test(f)).map(f
 }))
 
 const pct = x => (x * 100).toFixed(0) + '%'
+const probesOf = m => m.answers.flatMap(a => a.probes ?? [])
+const yesShare = m => { const p = probesOf(m); return p.length ? pct(p.filter(x => x.yes).length / p.length) : '–' }
+const trueYesShare = () => { const p = models.flatMap(probesOf); return p.length ? p.filter(x => x.truth).length / p.length : 0 }
 function baseline(slot) {
   const counts = {}
   for (const c of cases) counts[c.truth[slot]] = (counts[c.truth[slot]] ?? 0) + 1
@@ -35,8 +38,9 @@ const lines = [
   `| slot | baseline | ${models.map(m => m.name).join(' | ')} |`,
   `|---|---|${models.map(() => '---').join('|')}|`,
   ...rows.map(r => `| ${r.slot} | ${pct(r.base)} | ${r.cells.map(c => Number.isNaN(c.acc) ? '–' : `${pct(c.acc)}${c.pass ? ' ✅' : ''}`).join(' | ')} |`),
-  '', '| model | questions | unparsed replies | avg seconds per question | slots passing |', '|---|---|---|---|---|',
-  ...models.map((m, i) => `| ${m.name} | ${m.answers.length} | ${m.answers.filter(a => a.answer === null).length} | ${(m.answers.reduce((s, a) => s + a.ms, 0) / Math.max(1, m.answers.length) / 1000).toFixed(1)} | ${rows.filter(r => r.cells[i].pass).length} |`),
+  '', '| model | slot answers | unparsed replies | avg seconds per slot | slots passing | yes share* | ambiguous* |', '|---|---|---|---|---|---|---|',
+  ...models.map((m, i) => `| ${m.name} | ${m.answers.length} | ${m.answers.filter(a => a.answer === null).length} | ${(m.answers.reduce((s, a) => s + a.ms, 0) / Math.max(1, m.answers.length) / 1000).toFixed(1)} | ${rows.filter(r => r.cells[i].pass).length} | ${yesShare(m)} | ${m.answers.some(a => a.probes) ? m.answers.filter(a => a.ambiguous).length : '–'} |`),
+  '', '\* yes/no runs only: the share of yes replies (the true share is ' + pct(trueYesShare()) + ') and slots where several options got a yes.',
 ]
 writeFileSync(join(here, 'RESULTS.md'), lines.join('\n') + '\n')
 console.log(lines.join('\n'))
