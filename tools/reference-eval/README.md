@@ -43,7 +43,7 @@ node tools/reference-eval/evaluate.mjs --model qwen2.5vl:3b
 node tools/reference-eval/report.mjs
 ```
 
-`evaluate.mjs` resumes where it stopped (answers are appended to `out/answers-<model>.jsonl`).
+`evaluate.mjs` resumes where it stopped (answers are appended to `out/answers-<model>@<variant>.jsonl`).
 It runs on the CPU by default because older GPUs make Ollama fail with CUDA errors; pass
 `--gpu-layers 99` on a supported GPU.
 

@@ -1,7 +1,7 @@
 // Asks a local Ollama vision model one multiple-choice question per evaluated slot and
-// screenshot, and appends the answers to out/answers-<model>.jsonl (re-running resumes).
+// screenshot, and appends the answers to out/answers-<model>@<variant>.jsonl (re-running resumes).
 // Runs on the CPU by default (--gpu-layers 0): older GPUs make Ollama fail with CUDA errors.
-// Usage: node tools/reference-eval/evaluate.mjs --model qwen2.5vl:3b [--limit 10] [--gpu-layers 99]
+// Usage: node tools/reference-eval/evaluate.mjs --model qwen2.5vl:3b [--variant page|hero] [--limit 10] [--gpu-layers 99]
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -28,16 +28,16 @@ async function main() {
   const here = dirname(fileURLToPath(import.meta.url))
   const arg = (name, fallback) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : fallback }
   const model = arg('model'), limit = Number(arg('limit', Infinity)), gpuLayers = Number(arg('gpu-layers', 0))
-  const ollama = arg('ollama', 'http://localhost:11434')
+  const ollama = arg('ollama', 'http://localhost:11434'), variant = arg('variant', 'page')
   if (!model) throw new Error('--model is required, e.g. --model qwen2.5vl:3b')
 
   const out = join(here, 'out')
   const { cases } = JSON.parse(readFileSync(join(out, 'cases.json'), 'utf8'))
-  const file = join(out, 'answers-' + model.replace(/[^\w.-]/g, '_') + '.jsonl')
+  const file = join(out, 'answers-' + model.replace(/[^\w.-]/g, '_') + '@' + variant + '.jsonl')
   const done = new Set(existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map(line => { const a = JSON.parse(line); return a.case + '/' + a.slot }) : [])
 
   for (const c of cases.slice(0, limit)) {
-    const image = readFileSync(join(out, 'shots', c.id + '.png')).toString('base64')
+    const image = readFileSync(join(out, 'shots-' + variant, c.id + '.png')).toString('base64')
     for (const slot of EVAL_SLOTS) {
       if (done.has(c.id + '/' + slot.id)) continue
       const started = Date.now()
