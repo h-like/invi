@@ -65,6 +65,15 @@ export function autosaveGate(state: { published: boolean; photosPending: boolean
   return state.draftJson === state.baselineJson ? 'clean' : 'save'
 }
 
+/**
+ * The draft to show after a save of `sent` came back as `stored`. Edits typed while the save was
+ * in flight (`current` is no longer the object that was sent) stay on screen; they are unsaved
+ * against the new baseline and get the next save. Otherwise the stored copy is shown.
+ */
+export function draftAfterSave<T>(sent: T, current: T, stored: T): T {
+  return current === sent ? stored : current
+}
+
 export const AUTOSAVE_DELAY_MS = 2500
 export const AUTOSAVE_MAX_WAIT_MS = 10_000
 

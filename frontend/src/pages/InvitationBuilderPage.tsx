@@ -3,7 +3,7 @@ import { Link, useBlocker, useParams, type BlockerFunction } from 'react-router-
 import { api } from '../api/client'
 import { PageRenderer } from '../blocks/PageRenderer'
 import { createInvitationPersistence } from '../editor/persistence'
-import { autosaveGate, createAutosave, type AutosaveAttempt, type AutosaveStatus } from '../editor/autosave'
+import { autosaveGate, createAutosave, draftAfterSave, type AutosaveAttempt, type AutosaveStatus } from '../editor/autosave'
 import { createManualWrites } from '../editor/manualWrites'
 import { CoverPhotoEditor } from '../editor/CoverPhotoEditor'
 import { GalleryPhotoEditor } from '../editor/GalleryPhotoEditor'
@@ -167,6 +167,12 @@ function InvitationBuilder({ id }: { id: string | undefined }) {
     if (!inv || !page) return 'clean'
     const sent = JSON.stringify(page)
     const gate = autosaveGate({ published: inv.status === 'PUBLISHED', photosPending: hasPendingPhotos(), draftJson: sent, baselineJson: baselineRef.current })
+    if (gate === 'clean') {
+      // Nothing left to save (e.g. the edits were undone): an earlier refusal no longer applies,
+      // and [저장] is disabled, so the banner must not stay with no way to clear it.
+      setAutosaveError('')
+      setAutosaveRefusal(null)
+    }
     if (gate !== 'save') return gate
     const result = await persistence.run(inv, page, false)
     if (result.kind === 'busy') return 'busy'
@@ -373,9 +379,11 @@ function InvitationBuilder({ id }: { id: string | undefined }) {
       }
       const saved = result.kind === 'publish-failed' ? result.saved : result.invitation
       adoptInvitation(saved)
-      setDraft(saved.pageData ?? page)
-      draftRef.current = saved.pageData ?? page
-      adoptBaseline(JSON.stringify(saved.pageData ?? page))
+      // Edits typed while this save was in flight stay on screen as unsaved changes.
+      const stored = saved.pageData ?? page
+      const next = draftAfterSave(page, draftRef.current, stored)
+      if (next !== draftRef.current) { setDraft(next); draftRef.current = next }
+      adoptBaseline(JSON.stringify(stored))
       // Saved on top of the latest version, so autosave may run again after a stale stop.
       setStale(false)
       autosave.resume()

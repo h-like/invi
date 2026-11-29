@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Invitation, PageData } from '../api/types.ts'
-import { autosaveGate, createAutosave, retryDelay, type AutosaveAttempt, type AutosaveTimers } from './autosave.ts'
+import { autosaveGate, createAutosave, draftAfterSave, retryDelay, type AutosaveAttempt, type AutosaveTimers } from './autosave.ts'
 import { createInvitationPersistence, STALE_VERSION, type PersistenceClient } from './persistence.ts'
 
 /** A manual clock: timers fire only from `advance`, in order, with microtasks drained between. */
@@ -460,4 +460,12 @@ test('a published invitation is never autosaved', async () => {
   autosave.flush()
   await clock.advance(60_000)
   assert.equal(saves, 0)
+})
+
+test('a manual save keeps edits typed while it was in flight, else shows the stored copy', () => {
+  const sent = { blocks: [] } as unknown as PageData
+  const stored = { blocks: [] } as unknown as PageData
+  const typed = { blocks: [{ id: 'hero-1' }] } as unknown as PageData
+  assert.equal(draftAfterSave(sent, sent, stored), stored)
+  assert.equal(draftAfterSave(sent, typed, stored), typed)
 })
