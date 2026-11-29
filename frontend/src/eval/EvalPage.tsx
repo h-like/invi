@@ -11,7 +11,7 @@ import { scriptFamily } from '../blocks/fonts'
 import { PageRenderer } from '../blocks/PageRenderer'
 import { createEmptyPage, envelopeColor, pageLook, themeFeatures } from '../editor/model'
 import type { DesignSuggestion } from '../editor/referenceLook'
-import { caseDesign } from './cases'
+import { caseDesign, EVAL_SLOTS } from './cases'
 
 const photo = location.origin + '/src/eval/cover.svg'
 const content: Record<string, Record<string, unknown>> = {
@@ -30,4 +30,25 @@ createRoot(document.getElementById('root')!).render(<div style={{ width: 390, ba
   {themeFeatures(look).envelopeIntro && <div style={{ padding: '16px 24px 8px' }}><EnvelopePreview paper={design.backgroundColor} wine={envelopeColor(design, look)} parts={look.parts} monogram="M&J" script={scriptFamily(look.fonts)} /></div>}
   <PageRenderer pageData={page} weddingDate="2026-12-12" invitationId="eval" interactive={false} />
 </div>)
-document.fonts.ready.then(() => { document.title = 'ready' })
+
+// Where each slot shows on the page. A slot whose place starts below the visible screen
+// cannot be judged from a screenshot of that screen, so the evaluation leaves it out.
+const SLOT_PLACES: Record<string, string> = {
+  heroLayout: '.hero-block', fontFamily: '.hero-greeting', heroFrame: '.hero-names', heroMark: '.hero-mark',
+  photoFrame: '.hero-cover, .hero-photo', typeset: '.hero-names', headingOrnament: '.hero-greeting, .block h3',
+  sheet: '.page-renderer', texture: '.page-renderer', envelope: '#root',
+}
+function hiddenSlots(): string[] {
+  return EVAL_SLOTS.map(s => s.id).filter(id => {
+    const place = document.querySelector(SLOT_PLACES[id])
+    return !place || place.getBoundingClientRect().top > innerHeight - 60
+  })
+}
+// shoot.mjs reads these from the dumped DOM: ready once fonts and images are in.
+// The first timeout lets React commit the page before its images are collected.
+new Promise(resolve => setTimeout(resolve, 50))
+  .then(() => Promise.all([document.fonts.ready, ...[...document.images].map(img => img.decode().catch(() => undefined))]))
+  .then(() => {
+    document.body.dataset.hidden = hiddenSlots().join(' ')
+    document.body.dataset.ready = '1'
+  })

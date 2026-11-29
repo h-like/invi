@@ -44,7 +44,7 @@ export function applySuggestion(design: PageDesign, suggestion: DesignSuggestion
   }
   // Model output is parsed JSON, so a value may not even be a string; withToken expects one.
   for (const [name, value] of Object.entries(suggestion.tokens ?? {}) as [TokenName, unknown][]) {
-    if (typeof value !== 'string' || !(name in TOKEN_KINDS)) continue
+    if (typeof value !== 'string' || !Object.hasOwn(TOKEN_KINDS, name)) continue
     next = withLookKey(next, withToken(next, name, value))
   }
   return next

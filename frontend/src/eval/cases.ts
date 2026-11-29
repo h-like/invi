@@ -51,6 +51,11 @@ export interface EvalCase {
   truth: Record<string, string>
 }
 
+/** Names a case set; answers and visibility files carry it so results from another set are never mixed in. */
+export function caseSet(seed: number, count: number): string {
+  return `seed${seed}-n${count}`
+}
+
 // Small deterministic PRNG so the same seed always yields the same cases.
 function rng(seed: number): () => number {
   let s = seed >>> 0

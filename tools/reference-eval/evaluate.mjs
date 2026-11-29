@@ -54,9 +54,13 @@ async function main() {
   if (!['choice', 'yesno'].includes(mode)) throw new Error('--mode must be choice or yesno')
 
   const out = join(here, 'out')
-  const { cases } = JSON.parse(readFileSync(join(out, 'cases.json'), 'utf8'))
+  const { cases, set } = JSON.parse(readFileSync(join(out, 'cases.json'), 'utf8'))
   const file = join(out, 'answers-' + model.replace(/[^\w.-]/g, '_') + '@' + variant + (mode === 'yesno' ? '+yesno' : '') + '.jsonl')
-  const done = new Set(existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map(line => { const a = JSON.parse(line); return a.case + '/' + a.slot }) : [])
+  const earlier = existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line)) : []
+  // Case ids repeat between sets (case-001...), so resuming over another set would skip the new screenshots.
+  const other = earlier.find(a => a.set !== set)
+  if (other) throw new Error(`${file} holds answers for case set ${other.set ?? '(unknown)'}, but cases.json is ${set}. Move or delete it first.`)
+  const done = new Set(earlier.map(a => a.case + '/' + a.slot))
 
   async function ask(text, image) {
     const res = await fetch(ollama + '/api/generate', { method: 'POST', body: JSON.stringify({
@@ -84,7 +88,7 @@ async function main() {
         }
         record = { ...combineYesNo(slot, probes), probes }
       }
-      appendFileSync(file, JSON.stringify({ case: c.id, slot: slot.id, truth: c.truth[slot.id], ...record, ms: Date.now() - started }) + '\n')
+      appendFileSync(file, JSON.stringify({ set, case: c.id, slot: slot.id, truth: c.truth[slot.id], ...record, ms: Date.now() - started }) + '\n')
       process.stdout.write(record.answer === c.truth[slot.id] ? '+' : '-')
     }
     process.stdout.write(` ${c.id}\n`)
