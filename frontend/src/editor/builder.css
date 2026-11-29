@@ -174,3 +174,18 @@
 .share-status-public { display: grid; gap: 10px; }
 .share-status-public a { color: var(--color-ink); text-underline-offset: 4px; }
 .share-status-warn { color: var(--color-ink); }
+
+/* Start from a reference image */
+.reference-look .reference-pick { width: 100%; }
+.reference-error { color: var(--color-danger); font-size: var(--text-xs); margin: 8px 0 0; }
+.reference-read { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
+.reference-read img { width: 88px; max-height: 132px; object-fit: cover; border-radius: var(--radius-md); border: 1px solid var(--color-line); flex: none; }
+.reference-read > div { min-width: 0; }
+.reference-palette { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 6px 0 8px; font-size: var(--text-xs); color: var(--color-ink-muted); }
+.reference-palette li { display: flex; align-items: center; gap: 4px; }
+.reference-palette span, .reference-picked span { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--color-line); }
+.reference-picked { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0; font-size: var(--text-xs); color: var(--color-ink-body); }
+.reference-picked span:not(:first-child) { margin-left: 6px; }
+.reference-candidates { grid-template-columns: repeat(3, 1fr); margin: 8px 0 12px; }
+.reference-candidates .design-swatch { min-height: 72px; font-size: 16px; }
+.reference-actions { display: flex; flex-wrap: wrap; gap: 8px; }
