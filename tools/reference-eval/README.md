@@ -50,6 +50,28 @@ It runs on the CPU by default because older GPUs make Ollama fail with CUDA erro
 `out/` (screenshots, raw answers) and `references/` (any real reference images you try
 locally) are git-ignored. Real invitations from other services must never be committed.
 
+## Findings (2026-11-29, 40 cases, seed 1, CPU only)
+
+Full table: [RESULTS.md](RESULTS.md). Models: moondream (1.7 GB), qwen2.5vl:3b (3.2 GB),
+gemma3:4b (3.3 GB); variants `page` / `hero`, modes multiple choice / yes-no.
+
+- **Only one combination passes three slots:** qwen2.5vl:3b, whole page, yes/no questions
+  (hero layout 83%, paper edge 95%, envelope 90%). Every other run passes two or fewer.
+- **The envelope is the one reliable read** (large, distinct object); fine detail (frame
+  rules, emblems, paper texture, heading ornaments) stays at or below the baseline everywhere.
+- **Models lean towards "there is a decoration".** In yes/no mode qwen says yes to 60% of
+  probes where 27% are true; in multiple choice it picks the same decorated option for most
+  screenshots of a slot.
+- **Cropping to the first screen at 2x does not fix that**; it helped only the name
+  typesetting slot. gemma3:4b is no better than qwen and about 5x slower on this CPU
+  (it re-reads the image for every question). moondream produces degenerate text here.
+
+**Decision for stage C:** not met. The rule was a model of about 1 GB or less passing three
+slots; the best result needs a 3.2 GB model, and these are clean renders, so real references
+would score lower. An in-browser model is not worth shipping for now. Worth keeping in mind:
+yes/no probes for a few large features (envelope, hero layout, paper edge) could back the
+"pick the elements you like" flow as pre-ticked suggestions if a smaller model reaches this level.
+
 ## Limits
 
 - Screenshots are clean renders, not photos of printed cards or collages of several cards.
