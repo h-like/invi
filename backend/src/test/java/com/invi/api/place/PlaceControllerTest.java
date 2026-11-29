@@ -1,5 +1,6 @@
 package com.invi.api.place;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -65,10 +66,15 @@ class PlaceControllerTest {
 
     @Test
     void search_answers400ForBadQuery_and503WhenKakaoIsUnavailable() throws Exception {
-        when(placeSearchService.searchVenues("member", "가")).thenThrow(new IllegalArgumentException("검색어를 두 글자 이상 입력해 주세요."));
+        when(placeSearchService.searchVenues("member", "가")).thenThrow(new InvalidPlaceSearchException("검색어를 두 글자 이상 입력해 주세요."));
         mvc.perform(get("/api/places/search").param("query", "가").with(user("member")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("검색어를 두 글자 이상 입력해 주세요."));
+
+        // An internal IllegalArgumentException is not the couple's mistake: never a 400 with its text.
+        when(placeSearchService.searchVenues("member", "웨딩")).thenThrow(new IllegalArgumentException("internal"));
+        assertThatThrownBy(() -> mvc.perform(get("/api/places/search").param("query", "웨딩").with(user("member"))))
+                .hasRootCauseInstanceOf(IllegalArgumentException.class);
 
         when(placeSearchService.searchVenues("member", "호텔")).thenThrow(new PlaceSearchUnavailableException("지도 검색이 아직 설정되지 않았습니다."));
         mvc.perform(get("/api/places/search").param("query", "호텔").with(user("member")))

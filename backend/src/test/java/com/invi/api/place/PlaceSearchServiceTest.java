@@ -59,7 +59,7 @@ class PlaceSearchServiceTest {
         assertThat(service.searchAll("m", "명동성당")).extracting(PlaceDto::id, PlaceDto::category)
                 .containsExactly(tuple("10", "성당"), tuple("11", "공간대여"));
         verify(kakao, never()).search("명동성당", 2);
-        assertThatThrownBy(() -> service.searchAll("m", "가")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.searchAll("m", "가")).isInstanceOf(InvalidPlaceSearchException.class);
     }
 
     @Test
@@ -85,8 +85,8 @@ class PlaceSearchServiceTest {
 
     @Test
     void rejectsTooShortOrTooLongQueries_withoutCallingKakao() {
-        assertThatThrownBy(() -> service.searchVenues("m", " 가 ")).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> service.searchVenues("m", "가".repeat(51))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.searchVenues("m", " 가 ")).isInstanceOf(InvalidPlaceSearchException.class);
+        assertThatThrownBy(() -> service.searchVenues("m", "가".repeat(51))).isInstanceOf(InvalidPlaceSearchException.class);
         verify(kakao, never()).search(anyString(), anyInt());
     }
 }

@@ -69,9 +69,9 @@ public class PlaceSearchService {
     /** Trimmed with inner runs of spaces collapsed, so "롯데호텔  서울" shares the cache with "롯데호텔 서울". */
     private static String validQuery(String rawQuery) {
         String query = rawQuery == null ? "" : rawQuery.strip().replaceAll("\\s+", " ");
-        if (query.length() < 2) throw new IllegalArgumentException("검색어를 두 글자 이상 입력해 주세요.");
+        if (query.length() < 2) throw new InvalidPlaceSearchException("검색어를 두 글자 이상 입력해 주세요.");
         if (query.length() > MAX_QUERY_LENGTH)
-            throw new IllegalArgumentException("검색어는 " + MAX_QUERY_LENGTH + "자 이하로 입력해 주세요.");
+            throw new InvalidPlaceSearchException("검색어는 " + MAX_QUERY_LENGTH + "자 이하로 입력해 주세요.");
         return query;
     }
 

@@ -32,9 +32,9 @@ public class PlaceController {
             return switch (scope) {
                 case "venue" -> placeSearchService.searchVenues(member, query);
                 case "all" -> placeSearchService.searchAll(member, query);
-                default -> throw new IllegalArgumentException("알 수 없는 검색 범위입니다.");
+                default -> throw new InvalidPlaceSearchException("알 수 없는 검색 범위입니다.");
             };
-        } catch (IllegalArgumentException e) {
+        } catch (InvalidPlaceSearchException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         }
     }

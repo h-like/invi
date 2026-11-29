@@ -2,10 +2,13 @@ package com.invi.api.place;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -22,6 +25,12 @@ class KakaoLocalClient {
 
     static final int PAGE_SIZE = 15;
     static final int MAX_PAGE = 3;
+    /**
+     * A stalled Kakao call must not hold a request thread (one small instance, up to three pages
+     * per search). A timeout is a RestClientException, so the couple gets the usual 503.
+     */
+    static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
+    static final Duration READ_TIMEOUT = Duration.ofSeconds(5);
 
     private final RestClient restClient;
     private final String restApiKey;
@@ -29,7 +38,10 @@ class KakaoLocalClient {
     KakaoLocalClient(
             @Value("${invi.kakao.local.base-url:https://dapi.kakao.com}") String baseUrl,
             @Value("${invi.kakao.local.rest-api-key:}") String restApiKey) {
-        this.restClient = RestClient.builder().baseUrl(baseUrl).build();
+        JdkClientHttpRequestFactory requests = new JdkClientHttpRequestFactory(
+                HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build());
+        requests.setReadTimeout(READ_TIMEOUT);
+        this.restClient = RestClient.builder().baseUrl(baseUrl).requestFactory(requests).build();
         this.restApiKey = restApiKey == null ? "" : restApiKey.trim();
         if (this.restApiKey.isEmpty()) {
             log.warn("KAKAO_REST_API_KEY is not set: venue search answers 503 and couples must type the address.");
