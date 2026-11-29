@@ -7,11 +7,15 @@ import '../App.css'
 import '../editor/builder.css'
 import type { PageData } from '../api/types'
 import { EnvelopePreview } from '../blocks/EnvelopePreview'
-import { scriptFamily } from '../blocks/fonts'
+import { loadInvitationFont, scriptFamily } from '../blocks/fonts'
 import { PageRenderer } from '../blocks/PageRenderer'
 import { createEmptyPage, envelopeColor, pageLook, themeFeatures } from '../editor/model'
 import type { DesignSuggestion } from '../editor/referenceLook'
 import { caseDesign, EVAL_SLOTS } from './cases'
+
+// The countdown reads the clock; a fixed time makes the same case give the same screenshot.
+const SHOT_TIME = Date.parse('2026-11-29T12:00:00+09:00')
+Date.now = () => SHOT_TIME
 
 const photo = location.origin + '/src/eval/cover.svg'
 const content: Record<string, Record<string, unknown>> = {
@@ -45,9 +49,15 @@ function hiddenSlots(): string[] {
   })
 }
 // shoot.mjs reads these from the dumped DOM: ready once fonts and images are in.
-// The first timeout lets React commit the page before its images are collected.
+// The page's font CSS is imported lazily, so document.fonts.ready alone can resolve before the
+// faces even exist; wait for the same (cached) import, then force a layout so the faces start
+// loading. (Timers, not animation frames: headless virtual time does not always run frames.)
+const frame = () => new Promise(resolve => setTimeout(() => { document.body.getBoundingClientRect(); resolve(undefined) }, 50))
 new Promise(resolve => setTimeout(resolve, 50))
+  .then(() => loadInvitationFont(design.fontFamily, look.fonts))
+  .then(frame).then(frame)
   .then(() => Promise.all([document.fonts.ready, ...[...document.images].map(img => img.decode().catch(() => undefined))]))
+  .then(frame)
   .then(() => {
     document.body.dataset.hidden = hiddenSlots().join(' ')
     document.body.dataset.ready = '1'

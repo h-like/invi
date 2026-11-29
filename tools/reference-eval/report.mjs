@@ -10,7 +10,7 @@ import { EVAL_SLOTS } from '../../frontend/src/eval/cases.ts'
 
 const here = dirname(fileURLToPath(import.meta.url)), out = join(here, 'out')
 const PASS = 0.8, MARGIN = 0.1
-const { seed, set, cases } = JSON.parse(readFileSync(join(out, 'cases.json'), 'utf8'))
+const { set, cases } = JSON.parse(readFileSync(join(out, 'cases.json'), 'utf8'))
 const truthOf = Object.fromEntries(cases.map(c => [c.id, c.truth]))
 
 function hiddenFor(variant) {
@@ -27,13 +27,13 @@ const runs = readdirSync(out).filter(f => /^answers-.*\.jsonl$/.test(f)).map(f =
   const all = readFileSync(join(out, f), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))
   const answers = all.filter(a => a.set === set && truthOf[a.case] && !hidden[a.case]?.includes(a.slot))
   const expected = cases.length * EVAL_SLOTS.length - cases.reduce((n, c) => n + (hidden[c.id]?.length ?? 0), 0)
-  return { name, hidden, answers, otherSet: all.filter(a => a.set !== set).length, partial: answers.length < expected, expected }
+  return { name, answers, otherSet: all.filter(a => a.set !== set).length, partial: answers.length < expected, expected }
 })
 
 const pct = x => (x * 100).toFixed(0) + '%'
 const probesOf = r => r.answers.flatMap(a => a.probes ?? [])
-const yesShare = r => { const p = probesOf(r); return p.length ? pct(p.filter(x => x.yes).length / p.length) : '–' }
-const trueYesShare = () => { const p = runs.flatMap(probesOf); return p.length ? p.filter(x => x.truth).length / p.length : 0 }
+// "60% (true 26%)": yes replies, and probes whose option is really there, among this run's own probes.
+const yesShare = r => { const p = probesOf(r); return p.length ? `${pct(p.filter(x => x.yes).length / p.length)} (true ${pct(p.filter(x => x.truth).length / p.length)})` : '–' }
 /** Majority-class share among the given cases. */
 function baseline(slot, ids) {
   const counts = {}
@@ -64,7 +64,7 @@ const lines = [
   ...rows.map(r => `| ${r.slot} | ${pct(r.base)} | ${r.cells.map(cell).join(' | ')} |`),
   '', '| run | slot answers | unparsed replies | avg seconds per slot | slots passing | yes share* | ambiguous* |', '|---|---|---|---|---|---|---|',
   ...runs.map((r, i) => `| ${label(r)} | ${r.answers.length} | ${r.answers.filter(a => a.answer === null).length} | ${(r.answers.reduce((s, a) => s + a.ms, 0) / Math.max(1, r.answers.length) / 1000).toFixed(1)} | ${rows.filter(row => row.cells[i].pass).length} | ${yesShare(r)} | ${r.answers.some(a => a.probes) ? r.answers.filter(a => a.ambiguous).length : '–'} |`),
-  '', '\\* yes/no runs only: the share of yes replies (the true share is ' + pct(trueYesShare()) + ') and slots where several options got a yes.',
+  '', '\\* yes/no runs only: the share of yes replies (in brackets, the share that should be yes) and slots where several options got a yes.',
   ...runs.filter(r => r.otherSet).map(r => `\nIgnored ${r.otherSet} answers in ${r.name} from another case set.`),
 ]
 writeFileSync(join(here, 'RESULTS.md'), lines.join('\n') + '\n')

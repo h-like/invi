@@ -48,11 +48,15 @@ node tools/reference-eval/report.mjs
 ```
 
 `shoot.mjs` also writes `out/visibility-<variant>.json` (slots whose place is below that
-screen), which `report.mjs` leaves out. `evaluate.mjs` resumes where it stopped (answers are
-appended to `out/answers-<model>@<variant>.jsonl`, tagged with the case set; it refuses to
-resume over answers from another set). `report.mjs` marks runs that did not answer everything
-as partial, and they never pass.
-It runs on the CPU by default because older GPUs make Ollama fail with CUDA errors; pass
+screen), which `evaluate.mjs` does not ask about and `report.mjs` leaves out. The eval page
+pins the clock and waits for its fonts, so the same seed gives the same pages (only the wax
+seal's shading can differ by a few pixels between runs).
+
+`evaluate.mjs` refuses to run unless that visibility file is from the current `cases.json`
+(so screenshots from another seed or count are never scored), and resumes where it stopped
+(answers are appended to `out/answers-<model>@<variant>.jsonl`, tagged with the case set; it
+refuses to resume over answers from another set). `report.mjs` marks runs that did not answer
+everything as partial, and they never pass. `evaluate.mjs` runs on the CPU by default because older GPUs make Ollama fail with CUDA errors; pass
 `--gpu-layers 99` on a supported GPU.
 
 `out/` (screenshots, raw answers) and `references/` (any real reference images you try
@@ -68,7 +72,7 @@ gemma3:4b (3.3 GB); variants `page` / `hero`, modes multiple choice / yes-no.
 - **The envelope is the one reliable read** (large, distinct object); fine detail (frame
   rules, emblems, paper texture, heading ornaments) stays at or below the baseline everywhere.
 - **Models lean towards "there is a decoration".** In yes/no mode qwen says yes to 60% of
-  probes where 26% are true; in multiple choice it picks the same decorated option for most
+  probes where 27% are true (whole page); in multiple choice it picks the same decorated option for most
   screenshots of a slot.
 - **Cropping to the first screen at 2x does not fix that**; it helped only the name
   typesetting slot. Crop scores count only slots whose place is on that screen (body font and

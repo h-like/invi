@@ -1,4 +1,4 @@
-// Asks a local Ollama vision model about each evaluated slot of each screenshot and appends
+// Asks a local Ollama vision model about each evaluated slot each screenshot shows and appends
 // the answers to out/answers-<model>@<variant>[+yesno].jsonl (re-running resumes).
 //   --mode choice (default): one multiple-choice question per slot (A, B, C...).
 //   --mode yesno: one yes/no question per option except the first (the plain default);
@@ -61,6 +61,12 @@ async function main() {
   const other = earlier.find(a => a.set !== set)
   if (other) throw new Error(`${file} holds answers for case set ${other.set ?? '(unknown)'}, but cases.json is ${set}. Move or delete it first.`)
   const done = new Set(earlier.map(a => a.case + '/' + a.slot))
+  // shoot.mjs writes this after the last screenshot, so a matching set means the shots are from this case set.
+  const visibilityFile = join(out, 'visibility-' + variant + '.json')
+  const visibility = existsSync(visibilityFile) ? JSON.parse(readFileSync(visibilityFile, 'utf8')) : null
+  if (visibility?.set !== set) throw new Error(`out/shots-${variant} is not from case set ${set}; run shoot.mjs --variant ${variant} with the same --seed and --count first.`)
+  // Slots off that screen are left out of the report, so they are not asked either.
+  for (const [id, slots] of Object.entries(visibility.hidden)) for (const slot of slots) done.add(id + '/' + slot)
 
   async function ask(text, image) {
     const res = await fetch(ollama + '/api/generate', { method: 'POST', body: JSON.stringify({

@@ -8,10 +8,10 @@ Slots whose place is outside a screenshot are left out of that run; such cells s
 |---|---|---|---|---|---|---|---|---|
 | heroLayout | 40% | 40% | 35% | 40% | 45% | 30% | 83% ✅ | 40% |
 | fontFamily | 55% | 71% (n=14, base 57%) | 53% | 55% | 43% (n=14, base 57%) | 64% (n=14, base 57%) | 45% | 57% |
-| heroFrame | 65% | 16% (n=37, base 65%) | 8% | 5% | 8% (n=37, base 65%) | 16% (n=37, base 65%) | 5% | 10% |
+| heroFrame | 65% | 17% (n=36, base 64%) | 8% | 5% | 8% (n=36, base 64%) | 17% (n=36, base 64%) | 5% | 10% |
 | heroMark | 50% | 15% | 15% | 0% | 33% | 38% | 43% | 40% |
-| photoFrame | 57% | 31% (n=35, base 54%) | 23% | 20% | 54% (n=35, base 54%) | 37% (n=35, base 54%) | 57% | 30% |
-| typeset | 50% | 54% (n=37, base 51%) | 70% | 50% | 59% (n=37, base 51%) | 89% ✅ (n=37, base 51%) | 53% | 73% |
+| photoFrame | 57% | 33% (n=36, base 53%) | 23% | 20% | 56% (n=36, base 53%) | 39% (n=36, base 53%) | 57% | 30% |
+| typeset | 50% | 56% (n=36, base 53%) | 70% | 50% | 58% (n=36, base 53%) | 89% ✅ (n=36, base 53%) | 53% | 73% |
 | headingOrnament | 57% | 21% (n=14, base 79%) | 43% | 43% | 50% (n=14, base 79%) | 21% (n=14, base 79%) | 60% | 43% |
 | sheet | 55% | 73% | 75% | 55% | 85% ✅ | 57% | 95% ✅ | 55% |
 | texture | 50% | 50% | 50% | 50% | 60% | 57% | 48% | 53% |
@@ -19,12 +19,12 @@ Slots whose place is outside a screenshot are left out of that run; such cells s
 
 | run | slot answers | unparsed replies | avg seconds per slot | slots passing | yes share* | ambiguous* |
 |---|---|---|---|---|---|---|
-| gemma3_4b@hero | 337 | 0 | 6.9 | 1 | – | – |
+| gemma3_4b@hero | 336 | 0 | 6.9 | 1 | – | – |
 | gemma3_4b@page | 400 | 0 | 6.9 | 0 | – | – |
 | moondream@page | 400 | 40 | 0.4 | 1 | – | – |
-| qwen2.5vl_3b@hero+yesno | 337 | 0 | 2.3 | 1 | 59% | 57 |
-| qwen2.5vl_3b@hero | 337 | 0 | 2.2 | 2 | – | – |
-| qwen2.5vl_3b@page+yesno | 400 | 0 | 1.3 | 3 | 60% | 63 |
+| qwen2.5vl_3b@hero+yesno | 336 | 0 | 2.3 | 1 | 59% (true 26%) | 56 |
+| qwen2.5vl_3b@hero | 336 | 0 | 2.2 | 2 | – | – |
+| qwen2.5vl_3b@page+yesno | 400 | 0 | 1.3 | 3 | 60% (true 27%) | 63 |
 | qwen2.5vl_3b@page | 400 | 0 | 1.2 | 1 | – | – |
 
-\* yes/no runs only: the share of yes replies (the true share is 26%) and slots where several options got a yes.
+\* yes/no runs only: the share of yes replies (in brackets, the share that should be yes) and slots where several options got a yes.
