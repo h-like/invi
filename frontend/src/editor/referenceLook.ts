@@ -113,8 +113,10 @@ export function extractPalette(rgba: Uint8ClampedArray | Uint8Array, maxColors =
   if (!total) return []
   const bins = [...counts.values()].map(([r, g, b, n]) => ({ lab: rgbToLab(r / n, g / n, b / n), n }))
     .sort((p, q) => q.n - p.n)
-  const centers: Lab[] = []
-  for (const bin of bins) {
+  // The busiest bin always seeds a colour, so an image with no dominant bin (a varied
+  // photo) still gets a palette; the area floor only keeps strays from adding more.
+  const centers: Lab[] = [bins[0].lab]
+  for (const bin of bins.slice(1)) {
     if (centers.length >= maxColors) break
     if (bin.n / total >= 0.004 && centers.every(c => distance(c, bin.lab) >= 14)) centers.push(bin.lab)
   }

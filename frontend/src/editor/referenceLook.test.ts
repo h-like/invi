@@ -76,6 +76,16 @@ test('the palette lists the main colours by area and ignores transparent and str
   assert.deepEqual(extractPalette(new Uint8ClampedArray([1, 2, 3, 0])), [])
 })
 
+test('an image where no colour reaches the area floor still gets a palette', () => {
+  // 4096 distinct 4-bit bins, one pixel each: every bin holds under 0.4% of the image.
+  const data: number[] = []
+  for (let r = 0; r < 16; r++) for (let g = 0; g < 16; g++) for (let b = 0; b < 16; b++) data.push(r * 16 + 8, g * 16 + 8, b * 16 + 8, 255)
+  const palette = extractPalette(new Uint8ClampedArray(data))
+  assert.ok(palette.length >= 1)
+  assert.ok(Math.abs(palette.reduce((sum, c) => sum + c.share, 0) - 1) < 1e-9)
+  assert.ok(analyzePalette(palette))
+})
+
 test('the ground is the largest area and the accent the most colourful distinct colour', () => {
   const analysis = analyzePalette(extractPalette(pixels(['#fdf1f4', 700], ['#3a3a3a', 150], ['#a33e58', 150])))!
   assert.ok(near(analysis.backgroundColor, '#fdf1f4'))
