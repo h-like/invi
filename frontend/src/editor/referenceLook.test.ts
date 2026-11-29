@@ -40,6 +40,12 @@ test('parts that would not show with the final layout, and invalid parts or toke
   assert.deepEqual(next.look, { parts: { closing: 'thank-you', motion: 'reveal' } })
 })
 
+test('values that are not strings, as parsed model output may have, are skipped instead of throwing', () => {
+  const raw = JSON.parse('{"theme":"classic","tokens":{"ground":123,"line":null,"paper2":"#fffaf0","unknown":"#000000"},"parts":{"motion":7}}')
+  const next = applySuggestion(current, raw)
+  assert.deepEqual(next.look, { tokens: { paper2: '#fffaf0' } })
+})
+
 test('envelope details only count with the envelope on', () => {
   const off = applySuggestion(current, { theme: 'classic', parts: { sealColor: 'navy' } })
   assert.equal(off.look, undefined)

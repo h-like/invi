@@ -1,5 +1,5 @@
 import type { HeroLayout, PageDesign } from '../api/types.ts'
-import { contrastRatio, DESIGN_PRESETS, HERO_LAYOUTS, isHexColor, PART_LABELS, PART_OPTIONS, withPart, withToken, type PartSlot, type ThemeTokens, type TokenName } from './model.ts'
+import { contrastRatio, DESIGN_PRESETS, HERO_LAYOUTS, isHexColor, PART_LABELS, PART_OPTIONS, TOKEN_KINDS, withPart, withToken, type PartSlot, type ThemeTokens, type TokenName } from './model.ts'
 
 // "Start from a reference image": the image is read in the browser and only ever turned
 // into a choice among the editor's own presets, colours and parts. Nothing is uploaded,
@@ -42,7 +42,9 @@ export function applySuggestion(design: PageDesign, suggestion: DesignSuggestion
     if (only && only !== next.heroLayout) continue
     next = withLookKey(next, withPart(next, slot, value))
   }
-  for (const [name, value] of Object.entries(suggestion.tokens ?? {}) as [TokenName, string][]) {
+  // Model output is parsed JSON, so a value may not even be a string; withToken expects one.
+  for (const [name, value] of Object.entries(suggestion.tokens ?? {}) as [TokenName, unknown][]) {
+    if (typeof value !== 'string' || !(name in TOKEN_KINDS)) continue
     next = withLookKey(next, withToken(next, name, value))
   }
   return next
