@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { PageDesign } from '../api/types.ts'
 import { contrastRatio, DESIGN_PRESETS, getPageDesign, pageLook, sanitizeLook, themeLook } from './model.ts'
-import { analyzePalette, applySuggestion, extractPalette, hexToLab, readableAccent, suggestionFromColors } from './referenceLook.ts'
+import { analyzePalette, applySuggestion, canUndoSuggestion, extractPalette, hexToLab, readableAccent, suggestionFromColors, undoAfterApply } from './referenceLook.ts'
 
 const preset = (theme: string) => DESIGN_PRESETS.find(p => p.design.theme === theme)!.design
 const current: PageDesign = { ...preset('classic'), fontSize: 'larger', look: { parts: { motion: 'reveal' }, tokens: { ground: '#112233' } } }
@@ -50,6 +50,26 @@ test('envelope details only count with the envelope on', () => {
 test('the applied design survives the editor normalization unchanged', () => {
   const next = applySuggestion(current, { theme: 'seal', backgroundColor: '#f5efe6', accentColor: '#7a2030', parts: { envelopeLiner: 'dots' }, tokens: { paper2: '#fffaf0' } })
   assert.deepEqual(getPageDesign({ blocks: [], design: next }), next)
+})
+
+test('trying suggestions one after another still undoes to the design from before the first', () => {
+  const first = applySuggestion(current, { theme: 'garden' })
+  let undo = undoAfterApply(null, current, first)
+  const second = applySuggestion(first, { theme: 'hanji' })
+  undo = undoAfterApply(undo, first, second)
+  assert.equal(undo.before, current)
+  assert.equal(undo.applied, second)
+  assert.equal(canUndoSuggestion(undo, second), true)
+})
+
+test('after the couple changes the design, undo is withdrawn and their version becomes the way back', () => {
+  const first = applySuggestion(current, { theme: 'garden' })
+  const undo = undoAfterApply(null, current, first)
+  const edited = { ...first, accentColor: '#000000' }
+  assert.equal(canUndoSuggestion(undo, edited), false)
+  assert.equal(canUndoSuggestion(null, first), false)
+  const next = undoAfterApply(undo, edited, applySuggestion(edited, { theme: 'hanji' }))
+  assert.equal(next.before, edited)
 })
 
 function pixels(...areas: [string, number][]): Uint8ClampedArray {

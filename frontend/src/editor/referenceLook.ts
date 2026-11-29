@@ -48,6 +48,26 @@ export function applySuggestion(design: PageDesign, suggestion: DesignSuggestion
   return next
 }
 
+/** What [되돌리기] restores (`before`) while the design is still the one applied last (`applied`). */
+export interface SuggestionUndo { before: PageDesign; applied: PageDesign }
+
+export const sameDesign = (a: PageDesign, b: PageDesign) => JSON.stringify(a) === JSON.stringify(b)
+
+/**
+ * The undo after applying `applied` over `current`. Trying one suggestion after another keeps
+ * the couple's own design from before the first, so undo never lands on an earlier suggestion.
+ * Once they change the design themselves, that becomes the design to return to.
+ */
+export function undoAfterApply(previous: SuggestionUndo | null, current: PageDesign, applied: PageDesign): SuggestionUndo {
+  const before = previous && sameDesign(current, previous.applied) ? previous.before : current
+  return { before, applied }
+}
+
+/** Undo is offered only while nothing else changed the design since; later edits are the couple's. */
+export function canUndoSuggestion(undo: SuggestionUndo | null, design: PageDesign): undo is SuggestionUndo {
+  return undo !== null && sameDesign(design, undo.applied)
+}
+
 function withLookKey(design: PageDesign, look: PageDesign['look']): PageDesign {
   const { look: _, ...rest } = design
   return look ? { ...rest, look } : rest
