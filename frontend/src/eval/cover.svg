@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1200">
+  <!-- Stand-in wedding photo for evaluation screenshots: sky, field and two figures. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fb8cf"/><stop offset=".6" stop-color="#e9dccb"/></linearGradient>
+    <linearGradient id="field" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b9a6b"/><stop offset="1" stop-color="#5d6b45"/></linearGradient>
+  </defs>
+  <rect width="900" height="1200" fill="url(#sky)"/>
+  <circle cx="680" cy="300" r="90" fill="#f6ead2" opacity=".8"/>
+  <path d="M0 760 Q250 690 450 740 T900 720 V1200 H0Z" fill="url(#field)"/>
+  <g fill="#2f2a2a"><circle cx="390" cy="520" r="42"/><path d="M340 570 h100 l30 330 h-160z"/></g>
+  <g fill="#fbf8f3"><circle cx="510" cy="530" r="40"/><path d="M470 575 h80 l90 340 h-260z"/></g>
+</svg>
