@@ -1,5 +1,5 @@
 import type { HeroLayout, PageDesign } from '../api/types.ts'
-import { contrastRatio, DESIGN_PRESETS, HERO_LAYOUTS, isHexColor, PART_LABELS, PART_OPTIONS, TOKEN_KINDS, withPart, withToken, type PartSlot, type ThemeTokens, type TokenName } from './model.ts'
+import { contrastRatio, DESIGN_PRESETS, type DesignPreset, HERO_LAYOUTS, isHexColor, moodPatch, PART_LABELS, PART_OPTIONS, TOKEN_KINDS, withPart, withToken, type PartSlot, type ThemeMood, type ThemeTokens, type TokenName } from './model.ts'
 import { MAX_PHOTO_BYTES, validatePhoto } from './photoPolicy.ts'
 
 // "Start from a reference image": the image is read in the browser and only ever turned
@@ -30,6 +30,12 @@ export function applySuggestion(design: PageDesign, suggestion: DesignSuggestion
   const preset = DESIGN_PRESETS.find(p => p.design.theme === suggestion.theme)
   if (!preset) return design
   let next: PageDesign = { ...preset.design, fontSize: design.fontSize }
+  // A template with moods is coloured as a whole, so it takes the nearest mood rather than
+  // single colours or parts that would not fit its section grounds.
+  if (preset.moods?.length) {
+    const mood = isHexColor(suggestion.backgroundColor) ? nearestMood(preset.moods, suggestion.backgroundColor) : preset.moods[0]
+    return Object.fromEntries(Object.entries({ ...next, ...moodPatch(preset.design.theme, mood.id) }).filter(([, v]) => v !== undefined)) as unknown as PageDesign
+  }
   if (isHexColor(suggestion.backgroundColor)) next.backgroundColor = suggestion.backgroundColor.toLowerCase()
   if (isHexColor(suggestion.accentColor)) next.accentColor = suggestion.accentColor.toLowerCase()
   if (suggestion.fontFamily === 'serif' || suggestion.fontFamily === 'sans') next.fontFamily = suggestion.fontFamily
@@ -49,6 +55,12 @@ export function applySuggestion(design: PageDesign, suggestion: DesignSuggestion
     next = withLookKey(next, withToken(next, name, value))
   }
   return next
+}
+
+/** The mood whose page background is closest to the colour. */
+export function nearestMood(moods: ThemeMood[], background: string): ThemeMood {
+  const lab = hexToLab(background)
+  return moods.reduce((p, q) => distance(hexToLab(q.design.backgroundColor), lab) < distance(hexToLab(p.design.backgroundColor), lab) ? q : p)
 }
 
 /**
@@ -214,7 +226,8 @@ export function analyzePalette(palette: PaletteColor[]): ColorAnalysis | null {
     const presetDark = contrastRatio('#ffffff', bg) > contrastRatio('#000000', bg)
     return distance(hexToLab(bg), groundLab) + 0.6 * distance(hexToLab(accent), accentLab) + (presetDark === darkGround ? 0 : 60)
   }
-  const ranking = [...DESIGN_PRESETS].sort((p, q) => score(p.design.backgroundColor, p.design.accentColor) - score(q.design.backgroundColor, q.design.accentColor))
+  const best = (p: DesignPreset) => Math.min(...[p, ...(p.moods ?? [])].map(m => score(m.design.backgroundColor, m.design.accentColor)))
+  const ranking = [...DESIGN_PRESETS].sort((p, q) => best(p) - best(q))
     .map(p => p.design.theme)
   return { palette, backgroundColor: ground.hex, accentColor, ranking }
 }

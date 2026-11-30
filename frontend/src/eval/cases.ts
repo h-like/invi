@@ -69,6 +69,9 @@ export function visibleOptions(slot: PartSlot, layout: HeroLayout): string[] {
   return (PART_OPTIONS[slot] as readonly string[]).filter(value => !only?.[value] || only[value] === layout)
 }
 
+// Templates with moods fix their own layout and parts, so drawn answers would not show.
+const FREE_PRESETS = DESIGN_PRESETS.filter(p => !p.moods)
+
 /**
  * Cases with every evaluated slot drawn uniformly from what can show, so each option is
  * about equally common (a model that always answers "none" cannot look good).
@@ -76,7 +79,7 @@ export function visibleOptions(slot: PartSlot, layout: HeroLayout): string[] {
 export function generateCases(count: number, seed = 1): EvalCase[] {
   const random = rng(seed)
   return Array.from({ length: count }, (_, i) => {
-    const preset = pick(random, DESIGN_PRESETS)
+    const preset = pick(random, FREE_PRESETS)
     const heroLayout = pick(random, ['frame', 'photo-full', 'typographic'] as HeroLayout[])
     const fontFamily = pick(random, ['serif', 'sans'] as const)
     const parts: Partial<Record<PartSlot, string>> = {}

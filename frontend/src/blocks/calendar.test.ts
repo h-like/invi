@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { calendarWeeks, countdownParts, parseWeddingMoment } from './calendar.ts'
+import { calendarWeeks, countdownParts, googleCalendarUrl, koreanTime, parseWeddingMoment } from './calendar.ts'
 
 // Instants are written as KST wall-clock times so the tests pass in any machine timezone.
 const kst = (y: number, m: number, d: number, h = 0, min = 0, s = 0) => Date.UTC(y, m - 1, d, h - 9, min, s)
@@ -32,4 +32,16 @@ test('calendar starts on the right weekday and pads full weeks', () => {
   assert.ok(weeks.every(w => w.length === 7))
   assert.equal(weeks.flat().filter(Boolean).length, 31)
   assert.equal(calendarWeeks(2027, 2).flat().filter(Boolean).length, 28)
+})
+
+test('times read the way invitations write them', () => {
+  assert.deepEqual(['13:00', '11:30', '12:00', '00:10', '18:05', '', '24:00'].map(koreanTime), ['오후 1시', '오전 11시 30분', '낮 12시', '오전 12시 10분', '오후 6시 5분', '', ''])
+})
+
+test('the calendar link carries the KST moment, or the whole day without a time', () => {
+  const read = (time: string) => new URL(googleCalendarUrl(parseWeddingMoment('2026-12-31', time)!, '김민수 · 이지영 결혼식', '더채플, 서울 & 강남')).searchParams
+  assert.equal(read('13:00').get('dates'), '20261231T040000Z/20261231T060000Z')
+  assert.equal(read('').get('dates'), '20261231/20270101')
+  assert.equal(read('').get('text'), '김민수 · 이지영 결혼식')
+  assert.equal(read('').get('location'), '더채플, 서울 & 강남')
 })

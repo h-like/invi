@@ -172,3 +172,14 @@ test('a colour suggestion uses the closest preset unless another is chosen', () 
   assert.equal(suggestionFromColors(analysis, 'hanji').theme, 'hanji')
   assert.equal(suggestionFromColors(analysis).backgroundColor, analysis.backgroundColor)
 })
+
+test('a template with moods takes its nearest mood instead of single colours and parts', () => {
+  const next = applySuggestion(current, { theme: 'daylight', backgroundColor: '#1c1826', accentColor: '#00ff00', heroLayout: 'frame', fontFamily: 'sans', parts: { heroFrame: 'arch' } })
+  const evening = DESIGN_PRESETS.find(p => p.code === 'daylight')!.moods!.find(m => m.id === 'evening')!
+  assert.deepEqual(next, { ...preset('daylight'), ...evening.design, fontSize: 'larger', mood: 'evening' })
+  assert.deepEqual(getPageDesign({ blocks: [], design: next }), next)
+  assert.equal(JSON.stringify(getPageDesign({ blocks: [], design: next })), JSON.stringify(next))
+  assert.deepEqual(applySuggestion(current, { theme: 'daylight', backgroundColor: '#e9edeb' }), { ...preset('daylight'), fontSize: 'larger' })
+  // Leaving it drops the mood.
+  assert.equal('mood' in applySuggestion(next, { theme: 'garden' }), false)
+})

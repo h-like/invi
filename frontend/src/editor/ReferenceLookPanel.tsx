@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PageDesign } from '../api/types'
-import { DESIGN_PRESETS } from './model'
+import { DESIGN_PRESETS, type DesignPreset } from './model'
 import { PHOTO_ACCEPT } from './photoPolicy'
-import { analyzePalette, applySuggestion, canUndoSuggestion, suggestionFromColors, undoAfterApply, type ColorAnalysis, type PaletteColor, type SuggestionUndo } from './referenceLook'
+import { analyzePalette, applySuggestion, canUndoSuggestion, nearestMood, suggestionFromColors, undoAfterApply, type ColorAnalysis, type PaletteColor, type SuggestionUndo } from './referenceLook'
 
 const CANDIDATES = 3
 
@@ -84,6 +84,11 @@ export function ReferenceLookPanel({ design, onApply }: { design: PageDesign; on
   }
 
   const canUndo = canUndoSuggestion(undo, design)
+  // A template with moods is applied in its nearest mood, so it shows that instead of the image's colours.
+  const swatch = (preset: DesignPreset) => {
+    const colors = preset.moods ? nearestMood(preset.moods, analysis!.backgroundColor).design : analysis!
+    return { background: colors.backgroundColor, color: colors.accentColor }
+  }
   const candidates = analysis ? analysis.ranking.slice(0, CANDIDATES).map(code => DESIGN_PRESETS.find(p => p.design.theme === code)!) : []
 
   return <section className="editor-section reference-look">
@@ -106,7 +111,7 @@ export function ReferenceLookPanel({ design, onApply }: { design: PageDesign; on
       <p className="editor-section-sub">가까운 템플릿</p>
       <div className="design-grid reference-candidates">
         {candidates.map(preset => <button key={preset.design.theme} type="button" className={'design-card' + (theme === preset.design.theme ? ' selected' : '')} aria-pressed={theme === preset.design.theme} onClick={() => setTheme(preset.design.theme)}>
-          <span className={'design-swatch swatch-' + preset.design.theme} style={{ background: analysis.backgroundColor, color: analysis.accentColor }}>Our<br />Wedding</span>
+          <span className={'design-swatch swatch-' + preset.design.theme} style={swatch(preset)}>Our<br />Wedding</span>
           <strong>{preset.name}</strong>
         </button>)}
       </div>

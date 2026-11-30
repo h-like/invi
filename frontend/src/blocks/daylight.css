@@ -1,0 +1,178 @@
+/* The daylight composition (DaylightPage.tsx). Part CSS only: colours come from the
+   section's --invite-* properties, so any template or mood can use it. Sizes multiply
+   --u (1px at the normal font size) so the couple's font size scales them.
+   Selectors that outrank invitation.css element rules start with .page-renderer. */
+.page-renderer.part-composition-daylight {
+  --u: calc(var(--invite-size) / 16);
+  --day-ui: var(--theme-ui, "Pretendard Variable"), system-ui, "Malgun Gothic", sans-serif;
+  --day-edge: 28px;
+  background: var(--invite-bg); font: 500 calc(17 * var(--u))/1.65 var(--day-ui); letter-spacing: 0; word-break: keep-all; overflow-wrap: anywhere;
+}
+.part-composition-daylight .page-sheet { container-type: inline-size; }
+/* Aliases resolve where they are declared, so a section with its own colours declares them again. */
+.part-composition-daylight .day-ground {
+  --inv-ink: var(--invite-ink); --inv-ink-soft: var(--invite-soft); --inv-surface: var(--invite-bg); --inv-surface-2: var(--invite-bg);
+  --inv-line: color-mix(in srgb, var(--invite-ink) 15%, transparent);
+  position: relative; background: var(--invite-bg); color: var(--invite-ink);
+}
+.page-renderer .day-section { position: relative; padding: 80px var(--day-edge); overflow: hidden; }
+.page-renderer .is-continued > .day-section { padding-top: 8px; }
+.page-renderer .day-section > * { position: relative; }
+.page-renderer.part-composition-daylight h1, .page-renderer.part-composition-daylight h2 { margin: 0; color: var(--invite-ink); font-weight: 400; letter-spacing: -.02em; }
+.page-renderer.part-composition-daylight h2, .part-composition-daylight .day-closing p { font-family: var(--theme-display), "Noto Serif KR", "AppleMyungjo", "Batang", serif; }
+.page-renderer.part-composition-daylight h2 { font-size: calc(28 * var(--u)); line-height: 1.5; text-wrap: balance; }
+.page-renderer .day-body { font: 500 calc(18 * var(--u))/1.8 var(--invite-font); margin-top: 14px; }
+
+/* Controls: at least 52px tall, square, 17px text. */
+.page-renderer.part-composition-daylight .day-button { display: flex; align-items: center; justify-content: center; min-height: 56px; padding: 8px 10px; border: 1px solid var(--invite-ink); border-radius: 0; background: transparent; color: var(--invite-ink); font: 500 calc(17 * var(--u))/1.3 var(--day-ui); text-align: center; text-decoration: none; }
+.page-renderer.part-composition-daylight .day-button.is-solid { background: var(--invite-ink); color: var(--invite-bg); }
+.page-renderer.part-composition-daylight .day-button.is-accent { border-color: var(--invite-accent); background: var(--invite-accent); color: var(--invite-bg); }
+.page-renderer.part-composition-daylight .day-button.is-accent-line { border-color: var(--invite-accent); color: var(--invite-accent); }
+/* Previews disable guest actions but should look like the guest page. */
+.page-renderer.part-composition-daylight .day-section .day-button:disabled { opacity: 1; cursor: default; }
+.page-renderer.part-composition-daylight .day-link { display: inline-flex; align-items: center; min-height: 48px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--invite-ink); font: 500 calc(17 * var(--u))/1.4 var(--day-ui); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+.page-renderer .day-actions { display: grid; gap: 8px; margin-top: 28px; }
+.page-renderer .day-actions.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.page-renderer .day-actions.is-three { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+.page-renderer.part-composition-daylight button:focus-visible, .page-renderer.part-composition-daylight a:focus-visible, .page-renderer.part-composition-daylight summary:focus-visible { outline: 3px solid var(--invite-accent); outline-offset: 3px; }
+
+/* Window light. */
+.page-renderer .day-panes { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.page-renderer .day-panes i { position: absolute; width: 33cqw; height: 46cqw; transform: skew(-16deg, -8deg); background: var(--day-light, #fff); opacity: .5; filter: blur(10px); }
+.page-renderer .day-panes i:nth-child(1) { right: 22cqw; top: -8cqw; }
+.page-renderer .day-panes i:nth-child(2) { right: -16cqw; top: 2cqw; }
+.page-renderer .day-panes i:nth-child(3) { right: 34cqw; top: 46cqw; }
+.page-renderer .day-panes i:nth-child(4) { right: -4cqw; top: 56cqw; }
+.page-renderer .day-panes i:nth-child(n + 5) { display: none; }
+.page-renderer .day-panes.is-tall i { width: 27cqw; height: 40cqw; opacity: .75; }
+.page-renderer .day-panes.is-tall i:nth-child(1) { left: 36cqw; right: auto; top: 10cqw; }
+.page-renderer .day-panes.is-tall i:nth-child(2) { left: 67cqw; right: auto; top: 6cqw; }
+.page-renderer .day-panes.is-tall i:nth-child(3) { left: 25cqw; right: auto; top: 54cqw; }
+.page-renderer .day-panes.is-tall i:nth-child(4) { left: 56cqw; right: auto; top: 50cqw; }
+.page-renderer .day-panes.is-tall i:nth-child(5) { display: block; left: 14cqw; right: auto; top: 98cqw; }
+.page-renderer .day-panes.is-tall i:nth-child(6) { display: block; left: 45cqw; right: auto; top: 94cqw; }
+
+/* First screen: names down the side of the photo, then when, where and the shortcuts. */
+.page-renderer .day-hero { position: relative; overflow: hidden; padding-bottom: 40px; --day-stage: clamp(360px, min(151cqw, 100svh - 250px), 700px); --day-strip: 86px; }
+.page-renderer .day-hero-stage { position: relative; height: var(--day-stage); }
+.page-renderer .day-hero-photo { position: absolute; inset: 0 0 0 var(--day-strip); }
+.page-renderer .day-hero-photo::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--invite-ink) 7%, transparent); }
+.page-renderer .day-hero-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.part-composition-daylight .day-names { font-family: var(--theme-display), "Noto Serif KR", "AppleMyungjo", "Batang", serif; }
+.page-renderer.part-composition-daylight .day-names { position: absolute; left: 0; top: 36px; bottom: 0; width: var(--day-strip); display: flex; flex-direction: column; align-items: center; gap: 20px; line-height: 1.1; letter-spacing: .2em; --day-name-max: 36; --day-name-room: calc((var(--day-stage) - 110px) / 2); }
+.page-renderer .day-names > span { writing-mode: vertical-rl; white-space: nowrap; font-size: min(calc(var(--day-name-max) * var(--u)), calc(var(--day-name-room) / (var(--day-name) * 1.22))); }
+.page-renderer .day-names > span:last-child { margin-bottom: -.2em; }
+.page-renderer .day-names > i { flex: 1 1 0; width: 1px; background: currentColor; opacity: .28; }
+/* No photo: the window light is the picture and the names stand in it. */
+.page-renderer.part-composition-daylight .day-hero.is-empty .day-names, .page-renderer.part-composition-daylight .day-hero.is-wide .day-names { flex-direction: row; align-items: flex-start; width: auto; top: 44px; left: 30px; gap: 26px; }
+.page-renderer .day-hero.is-empty .day-names > i, .page-renderer .day-hero.is-wide .day-names > i { display: none; }
+.page-renderer .day-hero.is-empty .day-names > span:last-child, .page-renderer .day-hero.is-wide .day-names > span:last-child { margin: 52px 0 0; }
+.page-renderer.part-composition-daylight .day-hero.is-empty .day-names { --day-name-max: 60; --day-name-room: calc(var(--day-stage) - 130px); }
+/* A landscape photo lies across the page under the names. */
+.page-renderer.part-composition-daylight .day-hero.is-wide .day-names { --day-name-max: 42; --day-name-room: calc(var(--day-stage) - 74cqw - 120px); }
+.page-renderer .day-hero.is-wide { --day-stage: max(clamp(360px, min(151cqw, 100svh - 250px), 700px), calc(74cqw + 270px)); }
+.page-renderer .day-hero.is-wide .day-hero-photo { inset: auto 0 0; height: 74cqw; }
+.page-renderer .day-hero-when { position: relative; padding: 28px 24px 0; }
+.page-renderer .day-hero-date { font: 500 min(calc(29 * var(--u)), 7.4cqw)/1.35 var(--invite-font); letter-spacing: -.03em; }
+.page-renderer .day-hero-place { margin-top: 4px; font-size: calc(19 * var(--u)); line-height: 1.5; }
+.page-renderer .day-links { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 24px 24px 0; border-block: 1px solid var(--invite-ink); }
+.page-renderer.part-composition-daylight .day-links > * { display: flex; align-items: center; justify-content: center; min-height: 56px; padding: 4px 2px; border: 0; border-radius: 0; background: none; color: var(--invite-ink); font: 500 min(calc(17 * var(--u)), 5cqw)/1.3 var(--day-ui); text-align: center; }
+
+.page-renderer .day-greeting { padding-top: 56px; }
+/* Same ground as the first screen above, so the light must not stop at a line. */
+.page-renderer .day-greeting .day-panes { position: absolute; -webkit-mask-image: linear-gradient(transparent, #000 90px); mask-image: linear-gradient(transparent, #000 90px); }
+.page-renderer .day-greeting-text { display: grid; gap: 26px; }
+.page-renderer.part-composition-daylight .day-greeting h2 { font-size: calc(31 * var(--u)); white-space: pre-line; }
+.page-renderer .day-greeting-text p { font: 500 calc(18 * var(--u))/1.95 var(--invite-font); white-space: pre-line; }
+.page-renderer .day-parents { display: grid; gap: 26px; margin-top: 60px; text-align: center; font-family: var(--invite-font); }
+.page-renderer .day-parents p { display: grid; gap: 2px; font-size: calc(18 * var(--u)); line-height: 1.6; }
+.page-renderer .day-parents p > span:first-child { font-size: calc(21 * var(--u)); }
+.page-renderer .day-parents small { font-size: 1em; color: var(--invite-soft); }
+.page-renderer .day-parents strong { font-weight: 600; }
+
+/* Date: one numeral, a calendar that can be read at arm's length. */
+.page-renderer .day-date-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 20px; }
+.part-composition-daylight .day-numeral { font-family: var(--theme-display), "Noto Serif KR", "AppleMyungjo", "Batang", serif; }
+.page-renderer .day-numeral { font-size: 152px; line-height: .8; letter-spacing: -.04em; color: var(--invite-accent); }
+.page-renderer .day-date-head p:last-child { font: 500 calc(22 * var(--u))/1.5 var(--invite-font); }
+.page-renderer .day-calendar { width: 100%; margin-top: 44px; border-collapse: collapse; table-layout: fixed; font: 500 calc(18 * var(--u))/1 var(--invite-font); font-variant-numeric: tabular-nums; }
+.page-renderer .day-calendar th { height: 40px; padding: 0; text-align: center; font-weight: 500; font-size: calc(16 * var(--u)); color: var(--invite-soft); }
+.page-renderer .day-calendar td { height: 44px; padding: 0; text-align: center; }
+.page-renderer .day-calendar .is-sunday { color: color-mix(in srgb, #c2414f 70%, var(--invite-ink)); }
+.page-renderer .day-calendar td span { display: grid; place-items: center; height: 44px; }
+.page-renderer .day-calendar .is-wedding-day span { background: var(--invite-accent); color: var(--invite-bg); }
+.page-renderer .day-date-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-top: 28px; }
+.page-renderer .day-left { font: 600 calc(24 * var(--u))/1.4 var(--invite-font); color: var(--invite-accent); }
+.page-renderer .day-date-foot .day-button { padding-inline: 18px; }
+
+.page-renderer .day-label { color: var(--invite-soft); margin-bottom: 8px; }
+.page-renderer.part-composition-daylight .day-map h2 { font: 500 calc(31 * var(--u))/1.35 var(--invite-font); letter-spacing: -.03em; }
+.page-renderer .day-address { line-height: 1.6; }
+.page-renderer .day-directions { margin-top: 34px; font-family: var(--day-ui); font-size: calc(17 * var(--u)); white-space: pre-line; }
+.page-renderer .day-map .day-panes, .page-renderer .day-closing .day-panes { position: absolute; }
+
+/* Gallery: photos run to the edges around a small title. */
+.page-renderer .day-gallery { padding-bottom: 76px; }
+.page-renderer .is-continued > .day-gallery { padding-top: 0; }
+.page-renderer.part-composition-daylight .day-photo { display: block; width: 100%; padding: 0; border: 0; border-radius: 0; background: none; line-height: 0; }
+.page-renderer.part-composition-daylight button.day-photo { cursor: zoom-in; }
+.page-renderer .day-photo img { display: block; width: 100%; aspect-ratio: 39 / 28; object-fit: cover; }
+.page-renderer .day-gallery-pair { display: grid; grid-template-columns: minmax(0, 1fr) 61.5%; gap: 14px; margin: 10px 0; padding-left: var(--day-edge); }
+.page-renderer .day-gallery-pair.is-single { grid-template-columns: 1fr; padding-top: 20px; }
+.page-renderer .day-gallery-pair > div { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 18px; padding: 26px 0 2px; }
+.page-renderer .day-gallery-pair .day-photo img { aspect-ratio: 4 / 5; }
+.page-renderer.part-composition-daylight .day-gallery h2 { font-size: min(calc(27 * var(--u)), 7.4cqw); }
+.page-renderer.part-composition-daylight .day-gallery .day-link { text-align: left; }
+
+.page-renderer .day-card { padding: 36px 24px 28px; }
+.page-renderer .day-card .day-body { margin-top: 12px; font-family: var(--day-ui); font-size: calc(17 * var(--u)); color: var(--invite-soft); }
+.page-renderer.part-composition-daylight .day-card .day-button { min-height: 58px; font-family: var(--invite-font); font-size: calc(18 * var(--u)); }
+
+.page-renderer .day-account-groups { margin-top: 18px; border-top: 1px solid var(--invite-ink); }
+.page-renderer .day-account-groups details { border-bottom: 1px solid var(--invite-ink); }
+.page-renderer .day-account-groups summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 62px; font: 500 calc(19 * var(--u))/1.4 var(--invite-font); cursor: pointer; list-style: none; }
+.page-renderer .day-account-groups summary::-webkit-details-marker { display: none; }
+.page-renderer .day-account-groups summary::after { content: ''; flex: none; width: 9px; height: 9px; margin-right: 4px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: translateY(-3px) rotate(45deg); }
+.page-renderer .day-account-groups details[open] summary::after { transform: translateY(3px) rotate(-135deg); }
+.page-renderer .day-account-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 0 16px; line-height: 1.5; }
+.page-renderer .day-account-row p { display: grid; min-width: 0; }
+.page-renderer .day-account-row strong { font-weight: 600; }
+.page-renderer.part-composition-daylight .day-account-row .day-button { flex: none; min-width: 76px; min-height: 48px; }
+
+.page-renderer .day-guestbook ul { display: grid; gap: 30px; margin: 28px 0 0; padding: 0; list-style: none; font-family: var(--invite-font); }
+.page-renderer .day-guestbook li { display: grid; gap: 6px; padding-right: 36px; }
+.page-renderer .day-guestbook li:nth-child(even) { padding: 0 0 0 36px; text-align: right; }
+.page-renderer .day-guestbook li p { font-size: calc(18 * var(--u)); line-height: 1.75; white-space: pre-line; }
+.page-renderer .day-guestbook li small { font-size: calc(16 * var(--u)); color: var(--invite-soft); }
+
+.page-renderer .day-closing { min-height: 300px; overflow: hidden; }
+.page-renderer .day-closing p { position: absolute; left: var(--day-edge); right: var(--day-edge); top: 34px; font-size: calc(31 * var(--u)); line-height: 1.5; letter-spacing: -.02em; }
+.page-renderer .day-closing.has-photo img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; }
+.page-renderer .day-closing.has-photo { padding-top: 150px; }
+.page-renderer .day-closing.has-photo::after { content: ''; position: absolute; left: 0; right: 0; top: 149px; height: 180px; background: linear-gradient(var(--invite-bg), color-mix(in srgb, var(--invite-bg) 0%, transparent)); }
+
+/* Forms in a full-window sheet, written as sentences. */
+.part-composition-daylight .day-sheet { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; overflow-y: auto; overscroll-behavior: contain; }
+.part-composition-daylight .day-sheet::backdrop { background: var(--invite-bg); }
+.page-renderer .day-sheet-body { max-width: 480px; margin: 0 auto; padding: calc(env(safe-area-inset-top, 0px) + 16px) var(--day-edge) calc(env(safe-area-inset-bottom, 0px) + 40px); }
+.page-renderer.part-composition-daylight .day-sheet h2 { margin: 12px 0 24px; font-size: calc(30 * var(--u)); outline: none; }
+.page-renderer .day-form { display: grid; gap: 26px; font: 500 calc(20 * var(--u))/1.6 var(--invite-font); }
+.page-renderer .day-field { display: grid; gap: 10px; }
+.page-renderer.part-composition-daylight .day-form label { margin: 0; font-size: inherit; color: var(--invite-ink); }
+.page-renderer .day-field label small { font-size: calc(16 * var(--u)); color: var(--invite-soft); }
+.page-renderer.part-composition-daylight .rsvp-segment { margin: 0; }
+.page-renderer.part-composition-daylight .rsvp-segment legend { margin: 0 0 10px; font-size: inherit; color: var(--invite-ink); }
+.page-renderer .day-form .rsvp-required { font-size: calc(16 * var(--u)); color: var(--invite-soft); }
+.page-renderer.part-composition-daylight .rsvp-segment-options { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; border: 0; border-radius: 0; overflow: visible; }
+.page-renderer.part-composition-daylight .is-stacked .rsvp-segment-options { grid-auto-flow: row; grid-auto-columns: auto; }
+.page-renderer.part-composition-daylight .rsvp-segment-options label { position: relative; min-height: 54px; padding: 4px; border: 1px solid var(--invite-accent); color: var(--invite-accent); font-size: calc(18 * var(--u)); line-height: 1.3; }
+.page-renderer.part-composition-daylight .rsvp-segment-options label.is-selected { background: var(--invite-accent); color: var(--invite-bg); }
+.page-renderer .day-sentence { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.page-renderer.part-composition-daylight .day-sentence input { flex: 1 1 120px; width: auto; }
+.page-renderer.part-composition-daylight .day-form input[type='text'], .page-renderer.part-composition-daylight .day-form textarea { min-width: 0; min-height: 54px; margin: 0; padding: 10px 14px; border: 1px solid var(--invite-ink); border-radius: 0; background: transparent; color: var(--invite-ink); font: 500 calc(19 * var(--u))/1.5 var(--invite-font); }
+.page-renderer .day-form input::placeholder { color: var(--invite-soft); opacity: 1; }
+.page-renderer.part-composition-daylight .day-step { width: 52px; height: 52px; padding: 0; border: 1px solid var(--invite-accent); border-radius: 0; background: none; color: var(--invite-accent); font: 400 24px/1 var(--day-ui); }
+.page-renderer .day-sentence output { min-width: 28px; text-align: center; font-size: calc(22 * var(--u)); }
+.page-renderer .day-error { font: 500 calc(17 * var(--u))/1.5 var(--day-ui); color: color-mix(in srgb, #c2334f 62%, var(--invite-ink)); }
+.page-renderer.part-composition-daylight .day-form .guest-privacy-note { margin: 0; font: 400 calc(15 * var(--u))/1.6 var(--day-ui); color: var(--invite-soft); }
+.page-renderer.part-composition-daylight .day-form .day-button { min-height: 60px; font-size: calc(19 * var(--u)); }

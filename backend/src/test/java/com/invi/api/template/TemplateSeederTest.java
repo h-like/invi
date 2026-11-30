@@ -28,7 +28,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class TemplateSeederTest {
 
-    private static final List<String> CODES = List.of("classic", "minimal", "romantic", "modern", "garden", "hanji", "film", "letterpress", "seal");
+    private static final List<String> CODES = List.of("classic", "minimal", "romantic", "modern", "garden", "hanji", "film", "letterpress", "seal", "daylight");
 
     @Mock private TemplateRepository templateRepository;
     @Mock private MediaLifecycle lifecycle;
@@ -53,10 +53,30 @@ class TemplateSeederTest {
         });
         assertThat(saved).extracting(Template::getName)
                 .containsExactly("베이지 클래식", "미니멀 화이트", "로즈 레터", "모던 나이트",
-                        "세이지 가든", "한지 담묵", "필름 포토", "네이비 레터프레스", "와인 실링 레터");
+                        "세이지 가든", "한지 담묵", "필름 포토", "네이비 레터프레스", "와인 실링 레터", "오후의 빛");
         InOrder order = inOrder(lifecycle, templateRepository);
         order.verify(lifecycle).lock();
         order.verify(templateRepository).findByCode("classic");
+    }
+
+    @Test
+    void sectionOrder_followsThePresetAndKeepsTheStandardOneOtherwise() {
+        Map<String, Template> saved = byCode(seedFresh());
+
+        assertThat(sections(saved.get("daylight")))
+                .containsExactly("hero", "countdown", "map", "gallery", "rsvp", "account", "guestbook");
+        assertThat(sections(saved.get("classic")))
+                .containsExactly("hero", "countdown", "gallery", "map", "account", "rsvp", "guestbook");
+        // Reordering moves whole blocks and renumbers them.
+        assertThat(saved.get("daylight").getDefaultPageData().at("/blocks/2/id").asText()).isEqualTo("map-1");
+        assertThat(saved.get("daylight").getDefaultPageData().at("/blocks/5/content").has("brideMother")).isTrue();
+        for (int i = 0; i < 7; i++) {
+            assertThat(saved.get("daylight").getDefaultPageData().at("/blocks/" + i + "/order").asInt()).isEqualTo(i);
+        }
+    }
+
+    private static List<String> sections(Template template) {
+        return template.getDefaultPageData().get("blocks").findValuesAsText("type");
     }
 
     @Test
@@ -88,7 +108,7 @@ class TemplateSeederTest {
         ArgumentCaptor<Template> captor = ArgumentCaptor.forClass(Template.class);
         verify(templateRepository, times(CODES.size() - 1)).save(captor.capture());
         assertThat(captor.getAllValues()).extracting(Template::getCode)
-                .containsExactly("minimal", "romantic", "modern", "garden", "hanji", "film", "letterpress", "seal");
+                .containsExactly("minimal", "romantic", "modern", "garden", "hanji", "film", "letterpress", "seal", "daylight");
     }
 
     @Test

@@ -31,6 +31,8 @@ export interface PageDesign {
   fontFamily: InvitationFont
   fontSize: InvitationFontSize
   heroLayout: HeroLayout
+  /** Id of one of the theme's moods (themes.json); absent for its first one. */
+  mood?: string
   /** The couple's changes on top of the theme's look; editor/model.ts validates them. */
   look?: LookOverrides
 }

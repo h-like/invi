@@ -154,7 +154,7 @@ invi/
   - 로그인 필요(`RequireAuth`): `/create`, `/invitations`, `/e/:id`(편집기), `/e/:id/guests`(응답 관리), `/join/:token`(공동 편집 초대 수락)
   - 하객용(공통 레이아웃 밖): `/i/:slug`(공개 청첩장), `/r/:token`(확인 링크)
 - **하객 기기에서 제3자 요청이 나가지 않게 한다.** 웹폰트는 npm 패키지로 자체 호스팅(CDN 금지)하고 `blocks/fonts.ts`가 쓰는 서체만 지연 로딩한다.
-- **템플릿의 생김새는 데이터다.** 새 테마는 `themes.json`만으로, 새 디자인 요소는 파츠 슬롯 값 + `part-<slot>-<value>` CSS로 추가한다(테마 이름 셀렉터 금지). `parts`/`tokens`/`fonts`는 `design` 밖에 둬서 기존 청첩장도 템플릿 개선을 받는다. 사용자 꾸미기(`design.look`)는 `sanitizeLook` 허용값만 받는다. 절차는 `template-design-system` 스킬.
+- **템플릿의 생김새는 데이터다.** 새 테마는 `themes.json`만으로, 새 디자인 요소는 파츠 슬롯 값 + `part-<slot>-<value>` CSS로 추가한다(테마 이름 셀렉터 금지). `parts`/`tokens`/`fonts`는 `design` 밖에 둬서 기존 청첩장도 템플릿 개선을 받는다. 사용자 꾸미기(`design.look`)는 `sanitizeLook` 허용값만 받는다. 섹션 마크업 자체가 다른 템플릿(`오후의 빛`)은 `composition` 파츠로 나누고(템플릿 고정, 사용자가 못 바꿈), 색은 낱개 대신 `moods` 중 하나를 고른다(`design.mood`). 절차는 `template-design-system` 스킬.
 - 로그인 상태는 `src/auth/AuthContext.tsx` + `src/auth/token.ts`(localStorage). `api/client.ts`가 토큰이 있으면 `Authorization`을 자동으로 붙인다.
 - API 베이스는 `VITE_API_BASE_URL`(기본 `http://localhost:8080`, `api/baseUrl.ts`가 Origin만 허용). 프록시 없음. 백엔드 CORS는 `invi.frontend.base-url`의 정확한 Origin만 허용. 휴대폰 실기기 테스트는 gitignored `.env.mobile.local` + `--mode mobile`(`docs/MOBILE_PHOTO_CHECK.md`).
 

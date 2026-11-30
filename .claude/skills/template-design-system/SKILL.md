@@ -22,6 +22,8 @@ description: 청첩장(하객 화면) 템플릿의 생김새를 바꿀 때 사�
 | 기존 슬롯에 새 모양 추가 | 슬롯 값 + CSS | `PART_OPTIONS`, `PART_LABELS`, `invitation.css` |
 | 완전히 새 디자인 요소 | 새 슬롯 + CSS | 위 + `PART_GROUP_OF`(+ 필요 시 `PART_FACES`) |
 | 사용자가 고를 수 있는 색/간격 | 토큰 | `TOKEN_VARS`, `TOKEN_KINDS`, `sanitizeLook` 허용값 |
+| 섹션 구조(마크업)가 다른 템플릿 | `composition` 값 | `PART_OPTIONS.composition`, `blocks/<이름>Page.tsx`·`.css`, `PageRenderer` |
+| 한 템플릿의 색 조합 여러 벌 | JSON만 | `themes.json`의 `moods` |
 | 테마 전용 서체 | 폰트 face | `FONT_FACES`, 프리셋 `fonts` |
 | 블록에 새 입력 필드 | page_data content | `api/types.ts`, 정규화 함수(아래 5번) |
 
@@ -52,6 +54,14 @@ description: 청첩장(하객 화면) 템플릿의 생김새를 바꿀 때 사�
 - CSS는 **`PageRenderer`가 붙이는 `.part-<slot>-<value>` 클래스만** 대상으로 한다. `invitation-theme-*` 셀렉터 금지(테스트가 막는다). 기본값에는 클래스가 붙지 않으므로 기본 모양은 클래스 없는 기본 스타일로.
 - 색은 하드코딩하지 말고 테마 CSS 변수(`--theme-*`, `--inv-*`, 강조색)를 쓴다 — 같은 파츠가 모든 테마 색에서 동작해야 한다.
 - 봉투 관련 슬롯(`PART_GROUP_OF[slot] === 'envelope'`)은 `envelope`가 켜졌을 때만 보이고 적용된다.
+
+### 구성(composition)과 무드
+
+- `composition`은 그룹이 `template`인 슬롯이라 편집기에 나오지 않고 `sanitizeLook`이 버린다. 기본값 `classic`은 기존 블록 컴포넌트 그대로, `daylight`는 `blocks/DaylightPage.tsx`가 섹션을 그린다. 데이터·폼 로직(`guestForms.ts`, `Segmented`, `Lightbox`, `mapPlace`, `heroDetails`)은 공유하고 마크업만 다르게 한다.
+- 구성 CSS는 파일을 나눠도 `.part-composition-<값>` 또는 그 구성 전용 클래스만 쓴다. `model.test.ts`의 `partCss()`에 파일을 추가한다.
+- `--inv-*`는 선언된 요소에서 값이 정해진다. 섹션마다 바탕색이 다르면 섹션 클래스(`.day-ground`)에서 다시 선언한다. 글자색은 `dayVars`처럼 `readableColor`로 바탕마다 계산한다.
+- `moods`: 첫 무드 = 템플릿 자체. 페이지에는 `design.mood`(id)와 배경·강조색만 저장하고 섹션 색은 렌더할 때 읽는다. 무드가 있으면 편집기는 색 입력·첫 화면 구성·세부 꾸미기 대신 무드 카드를 보여 준다. 모든 무드는 같은 토큰을 다 적고 대비 테스트를 통과해야 한다.
+- `order`: 새 청첩장의 섹션 순서(시더). 기존 페이지 순서는 바꾸지 않고, 편집기는 "추천 순서로" 버튼만 제안한다.
 
 ## 3. 토큰과 사용자 꾸미기 (design.look)
 
