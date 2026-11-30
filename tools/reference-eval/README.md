@@ -69,15 +69,19 @@ gemma3:4b (3.3 GB); variants `page` / `hero`, modes multiple choice / yes-no.
 
 - **Only one combination passes three slots:** qwen2.5vl:3b, whole page, yes/no questions
   (hero layout 83%, paper edge 95%, envelope 90%). Every other run passes two or fewer.
-- **The envelope is the one reliable read** (large, distinct object); fine detail (frame
-  rules, emblems, paper texture, heading ornaments) stays at or below the baseline everywhere.
-- **Models lean towards "there is a decoration".** In yes/no mode qwen says yes to 60% of
-  probes where 27% are true (whole page); in multiple choice it picks the same decorated option for most
-  screenshots of a slot.
-- **Cropping to the first screen at 2x does not fix that**; it helped only the name
-  typesetting slot. Crop scores count only slots whose place is on that screen (body font and
-  heading ornaments start below it in 26 of 40 cases). gemma3:4b is no better than qwen and about 5x slower on this CPU
-  (it re-reads the image for every question). moondream produces degenerate text here.
+- **The envelope is the most reliable read** (large, distinct object): it passes in five of the
+  seven runs. Frame rules and emblems stay below the baseline everywhere; paper texture (best 60%
+  against 50%), heading ornaments (60% against 57%) and photo frames (56% against 53%) get a
+  few points above it at best, far from passing.
+- **Models lean towards "there is a decoration".** In yes/no mode on the whole page qwen says
+  yes to 60% of probes where 27% are true; in multiple choice it picks the same decorated
+  option for most screenshots of a slot.
+- **Cropping to the first screen at 2x does not fix that.** It newly passes the name typesetting
+  for qwen multiple choice (73% to 89%) and the envelope for gemma3:4b (68% to 83%), but qwen
+  yes/no drops from three passing slots to one. Crop scores count only slots whose place is on
+  that screen (body font and heading ornaments start below it in 26 of 40 cases).
+- gemma3:4b passes fewer slots than qwen and is about 5x slower on this CPU (it re-reads the
+  image for every question). moondream produces degenerate text here.
 
 **Decision for stage C:** not met. The rule was a model of about 1 GB or less passing three
 slots; the best result needs a 3.2 GB model, and these are clean renders, so real references
