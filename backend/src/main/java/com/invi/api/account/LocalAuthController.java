@@ -1,5 +1,6 @@
 package com.invi.api.account;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
@@ -26,16 +27,16 @@ public class LocalAuthController {
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    public TokenResponse register(@Valid @RequestBody RegisterRequest request) {
+    public TokenResponse register(@Valid @RequestBody RegisterRequest request, HttpServletRequest http) {
         if (!registrationEnabled) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Signup is disabled.");
         }
-        return localAuthService.register(request);
+        return localAuthService.register(request, http.getRemoteAddr());
     }
 
     @PostMapping("/login")
-    public TokenResponse login(@Valid @RequestBody LoginRequest request) {
-        return localAuthService.login(request);
+    public TokenResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        return localAuthService.login(request, http.getRemoteAddr());
     }
 
     public record RegisterRequest(

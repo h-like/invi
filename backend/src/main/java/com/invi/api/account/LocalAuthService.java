@@ -16,14 +16,48 @@ public class LocalAuthService {
     private final MemberRepository memberRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final AuthRateLimiter rateLimiter;
 
+    /** Signup over HTTP: a taken email counts too, so the answer cannot be used to list accounts. */
+    public LocalAuthController.TokenResponse register(
+            LocalAuthController.RegisterRequest request, String clientAddress) {
+        // Before the permit and the lookup: a request that can never succeed learns nothing.
+        requireHashablePassword(request.password());
+        rateLimiter.acquireSignup(clientAddress);
+        boolean answered = false;
+        try {
+            LocalAuthController.TokenResponse response = register(request);
+            answered = true;
+            return response;
+        } catch (ConflictException ex) {
+            answered = true;
+            throw ex;
+        } finally {
+            if (!answered) rateLimiter.releaseSignup(clientAddress);
+        }
+    }
+
+    /** Login over HTTP: only wrong credentials stay counted against the limit. */
+    public LocalAuthController.TokenResponse login(LocalAuthController.LoginRequest request, String clientAddress) {
+        String email = normalizeEmail(request.email());
+        rateLimiter.acquireLogin(email, clientAddress);
+        boolean wrongCredentials = false;
+        try {
+            return login(request);
+        } catch (ResponseStatusException ex) {
+            wrongCredentials = ex.getStatusCode() == HttpStatus.UNAUTHORIZED;
+            throw ex;
+        } finally {
+            if (!wrongCredentials) rateLimiter.releaseLogin(email, clientAddress);
+        }
+    }
+
+    /** Without the HTTP limit: startup account bootstrap only. */
     public LocalAuthController.TokenResponse register(LocalAuthController.RegisterRequest request) {
+        requireHashablePassword(request.password());
         String email = normalizeEmail(request.email());
         if (memberRepository.findByProviderAndProviderId(AuthProvider.LOCAL, email).isPresent()) {
             throw new ConflictException("이미 가입된 이메일입니다.");
-        }
-        if (request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "비밀번호는 UTF-8 기준 72바이트 이하여야 합니다.");
         }
         Member member = Member.builder()
                 .provider(AuthProvider.LOCAL).providerId(email).email(email)
@@ -39,6 +73,7 @@ public class LocalAuthService {
         return new LocalAuthController.TokenResponse(jwtService.issue(member.getId()));
     }
 
+    /** Without the HTTP limit: startup account bootstrap only. */
     public LocalAuthController.TokenResponse login(LocalAuthController.LoginRequest request) {
         Member member = memberRepository.findByProviderAndProviderId(AuthProvider.LOCAL, normalizeEmail(request.email()))
                 .orElse(null);
@@ -48,6 +83,12 @@ public class LocalAuthService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다.");
         }
         return new LocalAuthController.TokenResponse(jwtService.issue(member.getId()));
+    }
+
+    private static void requireHashablePassword(String password) {
+        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "비밀번호는 UTF-8 기준 72바이트 이하여야 합니다.");
+        }
     }
 
     private String normalizeEmail(String email) {

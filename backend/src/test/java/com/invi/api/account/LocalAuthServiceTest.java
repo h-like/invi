@@ -5,6 +5,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 import com.invi.api.common.ConflictException;
+import com.invi.api.common.TooManyRequestsException;
+import java.time.Clock;
+import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,11 +19,13 @@ class LocalAuthServiceTest {
     private final MemberRepository repository = mock(MemberRepository.class);
     private final JwtService jwt = mock(JwtService.class);
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+    private final AuthRateLimiter limiter = new AuthRateLimiter(new AuthRateLimitProperties(
+            true, 10, 30, 50, Duration.ofMinutes(10), 10, 100, Duration.ofHours(1), 1000), Clock.systemUTC());
     private LocalAuthService service;
 
     @BeforeEach
     void setUp() {
-        service = new LocalAuthService(repository, encoder, jwt);
+        service = new LocalAuthService(repository, encoder, jwt, limiter);
     }
 
     @Test
@@ -65,6 +70,51 @@ class LocalAuthServiceTest {
         assertThatThrownBy(() -> service.login(new LocalAuthController.LoginRequest("user@example.com", "password123")))
                 .isInstanceOf(ResponseStatusException.class);
         verify(jwt, never()).issue(any(UUID.class));
+    }
+
+    @Test
+    void onlyWrongCredentialsStayCountedAgainstTheLoginLimit() {
+        var request = new LocalAuthController.LoginRequest(" USER@example.com", "password123");
+        Member member = Member.builder().passwordHash(encoder.encode("password123")).build();
+        when(repository.findByProviderAndProviderId(AuthProvider.LOCAL, "user@example.com")).thenReturn(Optional.of(member));
+        // Far more successes than any limit allows failures.
+        for (int i = 0; i < 12; i++) service.login(request, "1.1.1.1");
+
+        // Our own outage is not the visitor's mistake.
+        when(repository.findByProviderAndProviderId(AuthProvider.LOCAL, "user@example.com"))
+                .thenThrow(new IllegalStateException("database down"));
+        for (int i = 0; i < 12; i++) {
+            assertThatThrownBy(() -> service.login(request, "1.1.1.1")).isInstanceOf(IllegalStateException.class);
+        }
+
+        doReturn(Optional.of(member)).when(repository).findByProviderAndProviderId(AuthProvider.LOCAL, "user@example.com");
+        var wrong = new LocalAuthController.LoginRequest("user@example.com", "incorrect");
+        for (int i = 0; i < 10; i++) {
+            assertThatThrownBy(() -> service.login(wrong, "1.1.1.1")).isInstanceOf(ResponseStatusException.class);
+        }
+        // Once blocked, even the right password waits, or guessing could go on.
+        assertThatThrownBy(() -> service.login(request, "1.1.1.1")).isInstanceOf(TooManyRequestsException.class);
+    }
+
+    @Test
+    void aSignupThatFailedOnOurSideIsNotCounted() {
+        var request = new LocalAuthController.RegisterRequest("new@example.com", "password123", "User", true);
+        when(repository.findByProviderAndProviderId(AuthProvider.LOCAL, "new@example.com"))
+                .thenThrow(new IllegalStateException("database down"));
+        for (int i = 0; i < 12; i++) {
+            assertThatThrownBy(() -> service.register(request, "1.1.1.1")).isInstanceOf(IllegalStateException.class);
+        }
+    }
+
+    @Test
+    void successfulSignupsAreCounted() {
+        when(repository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        for (int i = 0; i < 10; i++) {
+            service.register(new LocalAuthController.RegisterRequest("new" + i + "@example.com", "password123", "User", true), "1.1.1.1");
+        }
+        assertThatThrownBy(() -> service.register(
+                new LocalAuthController.RegisterRequest("last@example.com", "password123", "User", true), "1.1.1.1"))
+                .isInstanceOf(TooManyRequestsException.class);
     }
 
     @Test
