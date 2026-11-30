@@ -3,6 +3,7 @@ import { API_BASE } from './baseUrl'
 import { putPhoto } from '../editor/putPhoto'
 import type { PhotoUploadOptions } from '../editor/coverUpload'
 import type { RsvpMeal, RsvpSide } from '../blocks/rsvpOptions'
+import type { PlaceSearchResult } from '../blocks/mapPlace'
 import type {
   GuestInvitation,
   GuestbookEntryItem,
@@ -59,6 +60,10 @@ export const api = {
 
   getTemplate: (id: string) => request<TemplateDetail>(`/api/templates/${encodeURIComponent(id)}`),
 
+  /** 'venue' keeps wedding venues only (halls, hotels, convention halls); 'all' is the fallback for anywhere else. */
+  searchPlaces: (query: string, scope: 'venue' | 'all' = 'venue') =>
+    request<PlaceSearchResult[]>(`/api/places/search?query=${encodeURIComponent(query)}&scope=${scope}`),
+
   createInvitation: (body: { templateId: string; slug: string; weddingDate: string }) =>
     request<Invitation>('/api/invitations', { method: 'POST', body: JSON.stringify(body) }),
 
@@ -66,11 +71,16 @@ export const api = {
 
   getInvitation: (id: string) => request<Invitation>(`/api/invitations/${id}`),
 
-  updatePageData: (id: string, pageData: PageData, version: number) =>
-    request<Invitation>(`/api/invitations/${id}/page-data`, {
+  updatePageData: (id: string, pageData: PageData, version: number) => {
+    const body = JSON.stringify({ pageData, version })
+    return request<Invitation>(`/api/invitations/${id}/page-data`, {
       method: 'PUT',
-      body: JSON.stringify({ pageData, version }),
-    }),
+      body,
+      // An autosave sent as the tab hides may outlive the page. Browsers refuse keepalive bodies
+      // over 64KiB, so larger pages go out as a normal request.
+      keepalive: new TextEncoder().encode(body).length < 60_000,
+    })
+  },
 
   updateWeddingDate: (id: string, weddingDate: string) =>
     request<Invitation>(`/api/invitations/${id}/wedding-date`, {
