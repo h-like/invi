@@ -3,7 +3,7 @@ import { Link, useBlocker, useParams, type BlockerFunction } from 'react-router-
 import { api } from '../api/client'
 import { PageRenderer } from '../blocks/PageRenderer'
 import { CoEditorPanel } from '../editor/CoEditorPanel'
-import { createInvitationPersistence } from '../editor/persistence'
+import { ACCESS_LOST, createInvitationPersistence, refusalMessage } from '../editor/persistence'
 import { autosaveGate, createAutosave, draftAfterSave, type AutosaveAttempt, type AutosaveStatus } from '../editor/autosave'
 import { createManualWrites } from '../editor/manualWrites'
 import { CoverPhotoEditor } from '../editor/CoverPhotoEditor'
@@ -191,14 +191,15 @@ function InvitationBuilder({ id }: { id: string | undefined }) {
     if (result.kind === 'save-failed') {
       setAutosaveError(result.detail)
       if (!result.rejected) return 'failed'
-      // Refused (expired login, ...): retrying on a timer would be refused again, so say why.
-      setAutosaveRefusal('자동 저장이 거절돼 지금은 자동으로 저장되지 않아요: ' + result.detail.replace(/[.\s]+$/, '') + '. 입력 내용은 화면에 그대로 있어요. 다시 로그인하는 등 문제를 해결한 뒤 [다시 시도]를 눌러 주세요.')
+      // Refused (expired login, removed co-editor, ...): retrying on a timer would be refused again, so say why.
+      setAutosaveRefusal(refusalMessage(result))
       return 'rejected'
     }
     adoptInvitation(result.kind === 'publish-failed' ? result.saved : result.invitation)
     adoptBaseline(sent)
     setAutosaveError('')
     setAutosaveRefusal(null)
+    setError(previous => previous === ACCESS_LOST ? null : previous) // access is back
     return 'saved'
   }
   useEffect(() => { autosave.setSave(autosaveOnce) })
@@ -377,6 +378,7 @@ function InvitationBuilder({ id }: { id: string | undefined }) {
       }
       if (result.kind === 'save-failed') {
         // Do not replace draft or baseline: the user's unsaved input stays intact.
+        if (result.denied) { setError(ACCESS_LOST); return false }
         setError('저장 완료를 확인하지 못했습니다. 입력 내용은 현재 화면에 남아 있습니다. ' + result.detail)
         setFailedAction(publish)
         return false
@@ -518,7 +520,7 @@ function InvitationBuilder({ id }: { id: string | undefined }) {
           <button type="button" className="publish-button" disabled={writing || photoPending} onClick={() => void persist(true)}>{busy ? '처리 중...' : invitation.status === 'PUBLISHED' ? '저장하고 공유' : '공개 · 공유'}</button>
         </div>
       </header>
-      {(error || stale || refusalShown) && <div className="builder-feedback"><div className="builder-error" role="alert"><p>{error ?? (stale ? '다른 곳에서 먼저 저장된 내용이 있어 저장을 멈췄습니다. 지금 화면의 내용은 그대로 남아 있습니다.' : autosaveRefusal)}</p>{error && refusalShown && <p>{autosaveRefusal}</p>}{refusalShown && <button type="button" className="secondary-button" disabled={autosaveStatus === 'saving'} onClick={() => autosave.retryNow()}>{autosaveStatus === 'saving' ? '저장 중…' : '다시 시도'}</button>}{failedAction !== null && <button type="button" className="secondary-button" disabled={busy || loadingLatest} onClick={() => void persist(failedAction)}>{failedAction ? '저장하고 공개 다시 시도' : '저장 다시 시도'}</button>}{stale && <><button type="button" className="secondary-button" onClick={() => window.open('/e/' + invitation.id, '_blank', 'noopener')}>최신 내용 새 탭에서 보기</button><button type="button" className="secondary-button" disabled={busy || dateSaving || loadingLatest || photoPending} onClick={() => void loadLatest()}>{loadingLatest ? '불러오는 중...' : '최신 내용으로 바꾸기'}</button></>}</div></div>}
+      {(error || stale || refusalShown) && <div className="builder-feedback"><div className="builder-error" role="alert"><p>{error ?? (stale ? '다른 곳에서 먼저 저장된 내용이 있어 저장을 멈췄습니다. 지금 화면의 내용은 그대로 남아 있습니다.' : autosaveRefusal)}</p>{error && refusalShown && autosaveRefusal !== error && <p>{autosaveRefusal}</p>}{refusalShown && <button type="button" className="secondary-button" disabled={autosaveStatus === 'saving'} onClick={() => autosave.retryNow()}>{autosaveStatus === 'saving' ? '저장 중…' : '다시 시도'}</button>}{failedAction !== null && <button type="button" className="secondary-button" disabled={busy || loadingLatest} onClick={() => void persist(failedAction)}>{failedAction ? '저장하고 공개 다시 시도' : '저장 다시 시도'}</button>}{stale && <><button type="button" className="secondary-button" onClick={() => window.open('/e/' + invitation.id, '_blank', 'noopener')}>최신 내용 새 탭에서 보기</button><button type="button" className="secondary-button" disabled={busy || dateSaving || loadingLatest || photoPending} onClick={() => void loadLatest()}>{loadingLatest ? '불러오는 중...' : '최신 내용으로 바꾸기'}</button></>}</div></div>}
       <div className="builder-layout">
         <aside className="builder-panel" aria-label="청첩장 편집">
           <div className="builder-intro"><p className="builder-eyebrow">YOUR WEDDING, YOUR MOOD</p><h1>우리다운 초대장</h1><p>하나씩 채우면, 오른쪽에서 바로 완성돼요.</p></div>
