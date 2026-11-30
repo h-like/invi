@@ -3,8 +3,8 @@ import { EnvelopePreview } from '../blocks/EnvelopePreview'
 import { scriptFamily } from '../blocks/fonts'
 import { envelopeColor, HERO_LAYOUTS, partIsActive, NAME_TRACKING_OPTIONS, PART_GROUPS, PART_LABELS, PART_OPTIONS, pageLook, slotsIn, themeLook, TOKEN_KINDS, TOKEN_LABELS, tokenColorHint, withPart, withToken, type PartSlot, type TokenName } from './model'
 
-// The envelope group has its own section with a preview, below.
-const SLOT_GROUPS = PART_GROUPS.filter(group => group.id !== 'envelope').map(group => ({ title: group.title, slots: slotsIn(group.id) }))
+// The envelope group has its own section with a preview, below; template slots are not choices.
+const SLOT_GROUPS = PART_GROUPS.filter(group => group.id !== 'envelope' && group.id !== 'template').map(group => ({ title: group.title, slots: slotsIn(group.id) }))
 const ENVELOPE_GROUP = PART_GROUPS.find(group => group.id === 'envelope')!
 // The envelope colour sits with the other envelope choices.
 const TOKEN_ORDER: TokenName[] = ['ground', 'paper2', 'line', 'numeralColor', 'nameTracking']

@@ -1,6 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { api } from '../api/client'
-import type { GuestbookEntryItem } from '../api/types'
+import { useGuestbook } from './guestForms'
 import { GUEST_NAME_MAX, GUESTBOOK_MESSAGE_MAX } from './guestLimits'
 import { GuestPrivacyNote } from './GuestPrivacyNote'
 
@@ -10,42 +8,13 @@ interface Props {
 }
 
 export function GuestbookBlock({ invitationId, interactive }: Props) {
-  const [entries, setEntries] = useState<GuestbookEntryItem[]>([])
-  const [author, setAuthor] = useState('')
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    if (!interactive) return
-    api
-      .listGuestbook(invitationId)
-      .then(setEntries)
-      .catch(() => {})
-  }, [invitationId, interactive])
-
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault()
-    if (!interactive || busy) return
-    setError(null)
-    setBusy(true)
-    try {
-      const entry = await api.submitGuestbook(invitationId, { author, message })
-      setEntries((prev) => [entry, ...prev])
-      setAuthor('')
-      setMessage('')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '작성에 실패했습니다')
-    } finally {
-      setBusy(false)
-    }
-  }
+  const { entries, author, setAuthor, message, setMessage, error, busy, submit } = useGuestbook(invitationId, interactive)
 
   return (
     <section className="block guestbook-block">
       <p className="invitation-eyebrow">GUESTBOOK</p><h3>방명록</h3>
       {interactive && (
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={submit}>
           <input placeholder="이름" value={author} onChange={(e) => setAuthor(e.target.value)} maxLength={GUEST_NAME_MAX} required />
           <textarea
             placeholder="축하 메시지"

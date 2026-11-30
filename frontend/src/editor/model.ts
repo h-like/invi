@@ -17,6 +17,8 @@ export const HERO_LAYOUTS: { value: HeroLayout; label: string }[] = [
 // invitation.css styles parts (`part-<slot>-<value>`), never theme names, so any theme
 // can reuse any part. The first option of each slot is the plain default.
 export const PART_OPTIONS = {
+  // How sections are built. Belongs to the template: a page cannot override it (sanitizeLook).
+  composition: ['classic', 'daylight'],
   sheet: ['plain', 'letter'],
   texture: ['none', 'fibre'],
   heroFrame: ['none', 'double-rule', 'arch', 'top-bar', 'rounded-double', 'pressed-rules', 'letter'],
@@ -49,6 +51,10 @@ export const TOKEN_VARS = {
   paper2: '--theme-paper-2',
   // The envelope wraps the renderer and gets this through envelopeColor().
   envelopeColor: null,
+  // Section grounds in reading order, read by the daylight composition (blocks/daylight.ts).
+  noon: null, warm: null, dusk: null, sunset: null, card: null,
+  windowLight: '--day-light',
+  inkColor: null,
 } as const
 export type TokenName = keyof typeof TOKEN_VARS
 export type ThemeTokens = Partial<Record<TokenName, string>>
@@ -62,14 +68,22 @@ export const NAME_TRACKING_OPTIONS = [
 ] as const
 export const TOKEN_KINDS: Record<TokenName, 'color' | 'tracking'> = {
   ground: 'color', paper2: 'color', line: 'color', numeralColor: 'color', nameTracking: 'tracking', envelopeColor: 'color',
+  noon: 'color', warm: 'color', dusk: 'color', sunset: 'color', card: 'color', windowLight: 'color', inkColor: 'color',
 }
 export interface ThemeLook { parts: ThemeParts; tokens: ThemeTokens; fonts: ThemeFonts }
+
+/** A ready-made colouring of one template; the couple picks one instead of single colours. */
+export interface ThemeMood { id: string; name: string; description: string; design: Pick<PageDesign, 'backgroundColor' | 'accentColor'>; tokens: ThemeTokens }
 
 export interface DesignPreset {
   code: string; name: string; description: string; design: PageDesign
   // Kept beside `design`, not in it: the seeder copies `design` into pages, and a look
   // read from the preset lets old pages pick up template improvements.
   parts?: Partial<ThemeParts>; tokens?: ThemeTokens; fonts?: ThemeFonts
+  /** Templates with moods are coloured as a whole; the first mood is the template itself. */
+  moods?: ThemeMood[]
+  /** Section order new invitations start with (TemplateSeeder); existing pages keep theirs. */
+  order?: BlockType[]
 }
 
 // Single source for themes: the backend TemplateSeeder reads the same file, so a
@@ -106,6 +120,7 @@ export function sanitizeLook(raw: unknown): LookOverrides | undefined {
   const { parts: rawParts, tokens: rawTokens } = raw as { parts?: Record<string, unknown>; tokens?: Record<string, unknown> }
   const parts: Record<string, string> = {}, tokens: Record<string, string> = {}
   for (const slot of Object.keys(PART_OPTIONS) as PartSlot[]) {
+    if (PART_GROUP_OF[slot] === 'template') continue
     const value = rawParts?.[slot]
     if (isPartValue(slot, value)) parts[slot] = value as string
   }
@@ -127,9 +142,12 @@ export const PART_GROUPS = [
   { id: 'staging', title: '연출' },
   // Shown, and drawn, only while `envelope` is on.
   { id: 'envelope', title: '봉투' },
+  // Fixed by the template, never offered as a choice.
+  { id: 'template', title: '템플릿' },
 ] as const
 export type PartGroup = (typeof PART_GROUPS)[number]['id']
 export const PART_GROUP_OF: Record<PartSlot, PartGroup> = {
+  composition: 'template',
   sheet: 'paper', texture: 'paper', heroFrame: 'paper', heroMark: 'paper', photoFrame: 'paper',
   typeset: 'type', headingOrnament: 'type', surfaces: 'type', closing: 'type',
   envelope: 'staging', motion: 'staging',
@@ -149,8 +167,9 @@ export function partIsActive(parts: ThemeParts, slot: PartSlot): boolean {
 // Decorative faces a part value draws with (invitation.css var(--theme-script|display),
 // or the seal SVG's script initials, see scriptFamily). pageLook loads them only for active parts, so a new
 // part that uses one must be listed here; model.test checks this against the CSS.
-export type FaceRole = 'script' | 'display'
+export type FaceRole = 'script' | 'display' | 'ui'
 export const PART_FACES: { [S in PartSlot]?: Partial<Record<ThemeParts[S], readonly FaceRole[]>> } = {
+  composition: { daylight: ['display', 'ui'] },
   heroFrame: { letter: ['script', 'display'] },
   typeset: { formal: ['script', 'display'] },
   closing: { 'thank-you': ['script'] },
@@ -158,7 +177,7 @@ export const PART_FACES: { [S in PartSlot]?: Partial<Record<ThemeParts[S], reado
 }
 
 // A theme that doesn't name a face its parts use gets these.
-const FALLBACK_FACES: Record<FaceRole, FontFaceId> = { script: 'pinyon-script', display: 'cormorant-garamond' }
+const FALLBACK_FACES: Record<FaceRole, FontFaceId> = { script: 'pinyon-script', display: 'cormorant-garamond', ui: 'pretendard' }
 
 /** The decorative faces the page's active parts draw with. */
 export function facesUsed(parts: ThemeParts): Set<FaceRole> {
@@ -171,6 +190,25 @@ export function facesUsed(parts: ThemeParts): Set<FaceRole> {
   return roles
 }
 
+/** The template's moods; empty for templates coloured one colour at a time. */
+export function themeMoods(theme: string): ThemeMood[] {
+  return DESIGN_PRESETS.find(p => p.design.theme === theme)?.moods ?? []
+}
+
+/** The mood a page shows: its stored pick, else the template's first. */
+export function pageMood(design: PageDesign): ThemeMood | undefined {
+  const moods = themeMoods(design.theme)
+  return moods.find(m => m.id === design.mood) ?? moods[0]
+}
+
+// Only the mood's id and its two page colours are stored, so later changes to a mood's
+// section colours reach existing pages. The first mood is the template, stored as no mood.
+export function moodPatch(theme: string, id: string): Partial<PageDesign> {
+  const moods = themeMoods(theme)
+  const mood = moods.find(m => m.id === id)
+  return mood ? { ...mood.design, mood: mood === moods[0] ? undefined : mood.id } : {}
+}
+
 /** The theme's look with the couple's overrides applied; `design` comes from getPageDesign, which sanitized them. */
 export function pageLook(design: PageDesign): ThemeLook {
   const base = themeLook(design.theme)
@@ -180,7 +218,7 @@ export function pageLook(design: PageDesign): ThemeLook {
   // draws with it, so turning those parts off also stops the download.
   const fonts: ThemeFonts = base.fonts.serif ? { serif: base.fonts.serif } : {}
   for (const role of facesUsed(parts)) fonts[role] = base.fonts[role] ?? FALLBACK_FACES[role]
-  return { parts, tokens: { ...base.tokens, ...look?.tokens }, fonts }
+  return { parts, tokens: { ...base.tokens, ...pageMood(design)?.tokens, ...look?.tokens }, fonts }
 }
 
 // Editor changes store only what differs from the template, so template updates still
@@ -233,6 +271,7 @@ export function sealShowsInitials(look: ThemeLook): boolean {
 
 // Editor labels. `layouts` marks options that only show with that hero layout.
 export const PART_LABELS: { [S in PartSlot]: { label: string; options: Record<ThemeParts[S], string>; layouts?: Partial<Record<ThemeParts[S], HeroLayout>> } } = {
+  composition: { label: '구성', options: { classic: '기본', daylight: '창가의 빛' } },
   sheet: { label: '종이', options: { plain: '기본', letter: '물결 테두리 편지지' } },
   texture: { label: '종이 질감', options: { none: '없음', fibre: '한지 섬유' } },
   heroFrame: {
@@ -258,6 +297,7 @@ export const PART_LABELS: { [S in PartSlot]: { label: string; options: Record<Th
 
 export const TOKEN_LABELS: Record<TokenName, string> = {
   ground: '바깥 배경 (편지지)', paper2: '카드 면 색', line: '구분선 색', numeralColor: '날짜 숫자 색', nameTracking: '이름 자간', envelopeColor: '봉투 색',
+  noon: '날짜 배경', warm: '오시는 길 배경', dusk: '갤러리 배경', sunset: '방명록 배경', card: '회신 카드 색', windowLight: '창빛 색', inkColor: '글자 색',
 }
 
 /** The envelope's colour: the couple's pick, else the accent colour as before. */
@@ -266,7 +306,7 @@ export function envelopeColor(design: PageDesign, look: ThemeLook): string {
   return isHexColor(value) ? value : design.accentColor
 }
 
-function mixHex(a: string, b: string, weightA: number): string {
+export function mixHex(a: string, b: string, weightA: number): string {
   const ca = a.match(/[0-9a-f]{2}/gi)!.map(c => parseInt(c, 16)), cb = b.match(/[0-9a-f]{2}/gi)!.map(c => parseInt(c, 16))
   return '#' + ca.map((v, i) => Math.round(v * weightA + cb[i] * (1 - weightA)).toString(16).padStart(2, '0')).join('')
 }
@@ -281,6 +321,8 @@ export function tokenColorHint(name: TokenName, design: PageDesign): string {
     case 'ground': return mixHex(bg, '#5a4440', .85)
     case 'paper2': return mixHex(bg, '#6a4020', .93)
     case 'envelopeColor': return design.accentColor
+    case 'noon': case 'warm': case 'dusk': case 'sunset': case 'card': return bg
+    case 'windowLight': return '#ffffff'
     case 'line': return fromAccent ? mixHex(accent, bg, .16) : mixHex(ink, bg, .15)
     default: return fromAccent ? accent : ink
   }
@@ -318,12 +360,13 @@ export function getPageDesign(page: PageData | null): PageDesign {
     fontSize: raw?.fontSize === 'large' || raw?.fontSize === 'larger' ? raw.fontSize : 'normal',
     // Pages saved before heroLayout existed keep the layout they were designed with.
     heroLayout: HERO_LAYOUTS.find(l => l.value === raw?.heroLayout)?.value ?? 'frame',
+    ...(themeMoods(theme).slice(1).some(m => m.id === raw?.mood) ? { mood: raw!.mood } : {}),
     ...withLook(sanitizeLook(raw?.look)),
   }
 }
 
 // Fields this editor understands; anything else in design came from a newer editor and is kept.
-const DESIGN_KEYS = new Set(['theme', 'backgroundColor', 'accentColor', 'fontFamily', 'fontSize', 'heroLayout', 'look'])
+const DESIGN_KEYS = new Set(['theme', 'backgroundColor', 'accentColor', 'fontFamily', 'fontSize', 'heroLayout', 'mood', 'look'])
 
 /**
  * Applies a design change. Known fields are normalized like getPageDesign; unknown ones are
@@ -383,6 +426,12 @@ export function moveBlock(page: PageData, sourceId: string, targetId: string): P
   const [moved] = blocks.splice(from, 1)
   blocks.splice(to, 0, moved)
   return { ...page, blocks: blocks.map((b, order) => ({ ...b, order })) }
+}
+/** Sections in the template's order; types it doesn't name stay after the rest, in their order. */
+export function orderBlocks(page: PageData, order: readonly BlockType[]): PageData {
+  const rank = (type: BlockType) => { const i = order.indexOf(type); return i < 0 ? order.length : i }
+  const blocks = [...page.blocks].sort((a, b) => rank(a.type) - rank(b.type) || a.order - b.order)
+  return { ...page, blocks: blocks.map((b, i) => ({ ...b, order: i })) }
 }
 export function publishIssues(page: PageData): string[] {
   const issues: string[] = []

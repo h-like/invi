@@ -2,7 +2,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { FONT_FACES, scriptFamily } from '../blocks/fonts.ts'
-import { createEmptyPage, DESIGN_PRESETS, facesUsed, getPageDesign, isImageUrl, moveBlock, envelopeColor, pageLook, partClassNames, PART_FACES, PART_GROUPS, PART_OPTIONS, patchContent, publishIssues, readableColor, contrastRatio, sanitizeLook, sealShowsInitials, slotsIn, splitGalleryImages, themeFeatures, themeLook, tokenColorHint, TOKEN_VARS, tokenStyle, updateBlock, withDesign, withGalleryImages, withPart, withToken, type FaceRole, type PartSlot, type ThemeParts } from './model.ts'
+import { createEmptyPage, DESIGN_PRESETS, facesUsed, getPageDesign, isImageUrl, moveBlock, envelopeColor, pageLook, partClassNames, PART_FACES, PART_GROUPS, PART_OPTIONS, patchContent, publishIssues, readableColor, contrastRatio, sanitizeLook, sealShowsInitials, moodPatch, orderBlocks, pageMood, slotsIn, splitGalleryImages, themeFeatures, themeLook, themeMoods, tokenColorHint, TOKEN_VARS, tokenStyle, updateBlock, withDesign, withGalleryImages, withPart, withToken, type FaceRole, type PartSlot, type ThemeParts } from './model.ts'
+
+// Part CSS: the shared sheet, plus one file per composition.
+const partCss = () => ['invitation.css', 'daylight.css'].map(name => readFileSync(new URL('../blocks/' + name, import.meta.url), 'utf8')).join('\n')
 
 test('reordering normalizes order without losing design, hidden flags or future fields', () => {
   const original = { ...createEmptyPage(), design: DESIGN_PRESETS[2].design, futureSetting: { retained: true } }
@@ -77,7 +80,7 @@ test('every part slot sits in exactly one editor group', () => {
 })
 
 test('every part whose CSS uses a decorative face declares it, so the face gets loaded', () => {
-  const css = readFileSync(new URL('../blocks/invitation.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const css = partCss().replace(/\/\*[\s\S]*?\*\//g, '')
   const classToPart = new Map<string, [PartSlot, string]>()
   for (const slot of Object.keys(PART_OPTIONS) as PartSlot[]) {
     for (const value of PART_OPTIONS[slot].slice(1)) classToPart.set(partClassNames({ ...themeLook('minimal').parts, [slot]: value })[0], [slot, value])
@@ -86,7 +89,7 @@ test('every part whose CSS uses a decorative face declares it, so the face gets 
   for (const rule of css.split('}')) {
     const [selector, body] = rule.split('{')
     if (!body) continue
-    for (const role of ['script', 'display'] as FaceRole[]) {
+    for (const role of ['script', 'display', 'ui'] as FaceRole[]) {
       if (!body.includes(`var(--theme-${role})`)) continue
       for (const cls of selector.match(/part-[a-z0-9-]+/g) ?? []) {
         const [slot, value] = classToPart.get(cls) ?? assert.fail(`unknown part class ${cls}`)
@@ -111,7 +114,7 @@ test('every part whose CSS uses a decorative face declares it, so the face gets 
 })
 
 test('invitation CSS styles parts, never theme names', () => {
-  const css = readFileSync(new URL('../blocks/invitation.css', import.meta.url), 'utf8')
+  const css = partCss()
   assert.doesNotMatch(css, /invitation-theme-/)
   for (const slot of Object.keys(PART_OPTIONS) as PartSlot[]) {
     for (const value of PART_OPTIONS[slot].slice(1)) {
@@ -283,4 +286,62 @@ test('turning the envelope off drops its hidden detail overrides', () => {
   assert.deepEqual(withPart(custom, 'envelope', 'none'), { parts: { sheet: 'plain', envelope: 'none' } })
   // With the envelope still on, details are kept.
   assert.deepEqual(withPart(custom, 'motion', 'none')?.parts, { sealColor: 'navy', envelopeDecor: 'ribbon', sheet: 'plain', motion: 'none' })
+})
+
+test('every mood is complete, readable and led by the template itself', () => {
+  const withMoods = DESIGN_PRESETS.filter(p => p.moods)
+  assert.ok(withMoods.length > 0)
+  for (const preset of withMoods) {
+    const moods = preset.moods!
+    assert.equal(new Set(moods.map(m => m.id)).size, moods.length)
+    const { backgroundColor, accentColor } = preset.design
+    assert.deepEqual(moods[0].design, { backgroundColor, accentColor })
+    for (const mood of moods) {
+      assert.deepEqual(Object.keys(mood.tokens).sort(), Object.keys(moods[0].tokens).sort(), mood.id)
+      for (const [name, value] of Object.entries(mood.tokens)) assert.ok(name in TOKEN_VARS && /^#[0-9a-f]{6}$/.test(value), `${mood.id}.${name}`)
+      // Chosen colours must hold on every ground, not be swapped for black or white.
+      for (const ground of [mood.design.backgroundColor, mood.tokens.noon!, mood.tokens.warm!, mood.tokens.dusk!, mood.tokens.sunset!, mood.tokens.card!]) {
+        assert.ok(contrastRatio(mood.tokens.inkColor!, ground) >= 7, `${mood.id} ink on ${ground}`)
+        assert.ok(contrastRatio(mood.design.accentColor, ground) >= 4.5, `${mood.id} accent on ${ground}`)
+      }
+    }
+  }
+})
+
+test('a page stores only the mood id and its page colours, and ignores moods of other templates', () => {
+  const base = DESIGN_PRESETS.find(p => p.code === 'daylight')!.design
+  const page = withDesign({ blocks: [], design: base }, moodPatch('daylight', 'evening'))
+  const evening = themeMoods('daylight').find(m => m.id === 'evening')!
+  assert.deepEqual(getPageDesign(page), { ...base, ...evening.design, mood: 'evening' })
+  assert.equal(page.design?.look, undefined)
+  assert.equal(pageLook(getPageDesign(page)).tokens.sunset, evening.tokens.sunset)
+  // Back to the first mood is the plain template again, with nothing left in the saved JSON.
+  const back = JSON.parse(JSON.stringify(withDesign(page, moodPatch('daylight', 'afternoon'))))
+  assert.deepEqual(back.design, base)
+  assert.equal(pageMood(getPageDesign(back))?.id, 'afternoon')
+  const classic = DESIGN_PRESETS[0].design
+  assert.deepEqual(getPageDesign({ blocks: [], design: { ...classic, mood: 'evening' } }), classic)
+  assert.deepEqual(getPageDesign({ blocks: [], design: { ...base, mood: 'url(x)' } }), base)
+  assert.deepEqual(moodPatch('classic', 'evening'), {})
+})
+
+test('a page cannot override the template composition', () => {
+  assert.equal(sanitizeLook({ parts: { composition: 'daylight' } }), undefined)
+  const classic = DESIGN_PRESETS[0].design
+  assert.equal(pageLook(getPageDesign(JSON.parse(JSON.stringify({ blocks: [], design: { ...classic, look: { parts: { composition: 'daylight' } } } })))).parts.composition, 'classic')
+  // Only daylight uses it; every other template keeps the sections it always had.
+  assert.deepEqual(DESIGN_PRESETS.filter(p => themeLook(p.code).parts.composition !== 'classic').map(p => p.code), ['daylight'])
+})
+
+test('the suggested order moves known sections and keeps unknown ones and their data', () => {
+  const page = createEmptyPage()
+  page.blocks[6].visible = false
+  page.blocks.push({ ...page.blocks[0], id: 'future-1', type: 'future' as 'hero', order: 2.5, content: { keep: true } })
+  const order = DESIGN_PRESETS.find(p => p.code === 'daylight')!.order!
+  const ordered = orderBlocks(page, order)
+  assert.deepEqual(ordered.blocks.map(b => b.type), [...order, 'future'])
+  assert.deepEqual(ordered.blocks.map(b => b.order), [0, 1, 2, 3, 4, 5, 6, 7])
+  assert.equal(ordered.blocks[6].visible, false)
+  assert.deepEqual(ordered.blocks[7].content, { keep: true })
+  for (const preset of DESIGN_PRESETS) if (preset.order) assert.deepEqual([...preset.order].sort(), createEmptyPage().blocks.map(b => b.type).sort())
 })

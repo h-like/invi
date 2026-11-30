@@ -145,6 +145,14 @@
 .discovery-artwork-letterpress .discovery-cover-paper { background: #fbf6ea; color: #22385c; border-block: 1.4cqw double #22385c; transform: rotate(3deg); }
 .discovery-artwork-letterpress .discovery-cover-shadow-paper { background: #9aa6b8; transform: rotate(-5deg); }
 .discovery-artwork-letterpress .discovery-cover-title { font-style: normal; }
+/* daylight: window light on a pale wall, the title set down the side. */
+.discovery-artwork-daylight { aspect-ratio: .72; background: #ebccba; }
+.discovery-artwork-daylight .discovery-cover-paper { inset: 8% 13%; padding: 0; background: #e9edeb; color: #26292e; }
+.discovery-artwork-daylight .discovery-cover-shadow-paper { background: #dcb8a4; transform: rotate(5deg); }
+.discovery-artwork-daylight .discovery-cover-photo { position: absolute; inset: 0 0 24% 24%; background: linear-gradient(100deg, transparent 18%, #ffffffc4 18% 42%, transparent 42% 49%, #ffffffc4 49% 74%, transparent 74%), linear-gradient(160deg, #cfd9d8, #e7d6cc 60%, #ddb29b); }
+.discovery-artwork-daylight .discovery-cover-title { position: absolute; left: 0; top: 7%; width: 24%; margin: 0; display: grid; place-items: center; writing-mode: vertical-rl; font-family: "Nanum Myeongjo", "Noto Serif KR", "Batang", serif; font-style: normal; font-size: 6.4cqw; letter-spacing: .16em; line-height: 1; }
+.discovery-artwork-daylight .discovery-cover-korean { position: absolute; left: 8%; bottom: 7%; text-align: left; font-size: 3cqw; }
+.discovery-artwork-daylight :is(.discovery-cover-overline, .discovery-cover-rule, .discovery-cover-bottom) { display: none; }
 .discovery-artwork-compact { max-width: 380px; margin-inline: auto; }
 .discovery-template-thumbnail { display: block; width: 100%; height: 100%; object-fit: cover; }
 .discovery-skeleton { min-width: 0; width: 100%; }

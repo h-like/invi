@@ -25,11 +25,18 @@ export const FONT_FACES = {
   },
   'pinyon-script': { family: '"Pinyon Script"', stack: '"Pinyon Script", "Snell Roundhand", cursive', load: () => import('@fontsource/pinyon-script/latin-400.css') },
   'cormorant-garamond': { family: '"Cormorant Garamond"', stack: '"Cormorant Garamond", Georgia, serif', load: () => import('@fontsource/cormorant-garamond/latin-600.css') },
+  'nanum-myeongjo': { family: '"Nanum Myeongjo"', stack: '"Nanum Myeongjo", "Noto Serif KR", "AppleMyungjo", "Batang", serif', load: () => import('@fontsource/nanum-myeongjo/400.css') },
+  // Body weight 500: heavier reading text than the shared 400/600 pair.
+  'noto-serif-kr-medium': {
+    family: '"Noto Serif KR"', stack: FONT_STACKS.serif,
+    load: () => Promise.all([import('@fontsource/noto-serif-kr/500.css'), import('@fontsource/noto-serif-kr/600.css')]),
+  },
+  pretendard: { family: '"Pretendard Variable"', stack: FONT_STACKS.sans, load: () => loaders.sans() },
 } satisfies Record<string, { family: string; stack: string; load: () => Promise<unknown> }>
 export type FontFaceId = keyof typeof FONT_FACES
 
-/** serif replaces the body serif; script and display feed --theme-script / --theme-display. */
-export interface ThemeFonts { serif?: FontFaceId; script?: FontFaceId; display?: FontFaceId }
+/** serif replaces the body serif; script, display and ui feed --theme-script / --theme-display / --theme-ui. */
+export interface ThemeFonts { serif?: FontFaceId; script?: FontFaceId; display?: FontFaceId; ui?: FontFaceId }
 
 function face(id: string | undefined) {
   return id && Object.hasOwn(FONT_FACES, id) ? FONT_FACES[id as FontFaceId] : undefined
@@ -47,9 +54,10 @@ export function scriptFamily(fonts: ThemeFonts): string {
 /** Custom properties for the decorative faces; the CSS supplies fallbacks when unset. */
 export function fontVars(fonts: ThemeFonts): Record<string, string> {
   const vars: Record<string, string> = {}
-  const script = face(fonts.script), display = face(fonts.display)
+  const script = face(fonts.script), display = face(fonts.display), ui = face(fonts.ui)
   if (script) vars['--theme-script'] = script.family
   if (display) vars['--theme-display'] = display.family
+  if (ui) vars['--theme-ui'] = ui.family
   return vars
 }
 
@@ -66,7 +74,7 @@ function once(key: string, loader: () => Promise<unknown>): Promise<unknown> {
 }
 
 export function loadInvitationFont(font: InvitationFont, fonts: ThemeFonts = {}): Promise<unknown> {
-  const ids = [fonts.script, fonts.display, font === 'serif' ? fonts.serif : undefined]
+  const ids = [fonts.script, fonts.display, fonts.ui, font === 'serif' ? fonts.serif : undefined]
   const loads = ids.flatMap(id => { const f = face(id); return f ? [once(id!, f.load)] : [] })
   // The theme's own serif replaces the shared one, so skip downloading both.
   if (!(font === 'serif' && face(fonts.serif))) loads.push(once(font, loaders[font]))

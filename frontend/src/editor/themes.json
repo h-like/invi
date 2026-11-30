@@ -64,5 +64,31 @@
     "parts": { "sheet": "letter", "heroFrame": "letter", "photoFrame": "arch", "typeset": "formal", "headingOrnament": "diamond-rule", "surfaces": "tinted", "closing": "thank-you", "envelope": "wax-seal", "motion": "reveal" },
     "tokens": { "line": "color-mix(in srgb, var(--invite-accent) 16%, transparent)" },
     "fonts": { "serif": "gowun-batang", "script": "pinyon-script", "display": "cormorant-garamond" }
+  },
+  {
+    "code": "daylight",
+    "name": "오후의 빛",
+    "description": "창가의 빛이 노을로 번지는 하루",
+    "design": { "theme": "daylight", "backgroundColor": "#e9edeb", "accentColor": "#6b3347", "fontFamily": "serif", "fontSize": "normal", "heroLayout": "photo-full" },
+    "parts": { "composition": "daylight" },
+    "fonts": { "serif": "noto-serif-kr-medium", "display": "nanum-myeongjo", "ui": "pretendard" },
+    "order": ["hero", "countdown", "map", "gallery", "rsvp", "account", "guestbook"],
+    "moods": [
+      {
+        "id": "afternoon", "name": "오후", "description": "맑은 창빛에서 노을까지",
+        "design": { "backgroundColor": "#e9edeb", "accentColor": "#6b3347" },
+        "tokens": { "noon": "#f7f7f2", "warm": "#ece3da", "dusk": "#e7d6cc", "sunset": "#ebccba", "card": "#fbf8f4", "windowLight": "#ffffff", "inkColor": "#26292e" }
+      },
+      {
+        "id": "dawn", "name": "새벽", "description": "푸른 공기에 번지는 첫 빛",
+        "design": { "backgroundColor": "#e3e9ef", "accentColor": "#24425f" },
+        "tokens": { "noon": "#f3f6f8", "warm": "#e6ebee", "dusk": "#dfe4e9", "sunset": "#ecdfd5", "card": "#fafbfb", "windowLight": "#ffffff", "inkColor": "#1d2a38" }
+      },
+      {
+        "id": "evening", "name": "저녁", "description": "어스름에 켜진 따뜻한 불빛",
+        "design": { "backgroundColor": "#2a2233", "accentColor": "#efc3a2" },
+        "tokens": { "noon": "#30273a", "warm": "#3a2c3d", "dusk": "#44313f", "sunset": "#553a41", "card": "#362b40", "windowLight": "#5c4450", "inkColor": "#f3e9e4" }
+      }
+    ]
   }
 ]

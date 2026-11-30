@@ -2,14 +2,17 @@ package com.invi.api.template;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.invi.api.media.MediaLifecycle;
 import com.invi.api.media.MediaReferences;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
@@ -39,7 +42,8 @@ public class TemplateSeeder implements CommandLineRunner {
     private final ObjectMapper objectMapper;
     private final MediaLifecycle lifecycle;
 
-    private record Preset(String code, String name, JsonNode design) {}
+    /** {@code order}: block types in the preset's section order; empty keeps the standard one. */
+    private record Preset(String code, String name, JsonNode design, List<String> order) {}
 
     @Override
     @Transactional
@@ -104,9 +108,34 @@ public class TemplateSeeder implements CommandLineRunner {
                     || !code.equals(design.path("theme").asText()) || !codes.add(code)) {
                 throw new IllegalStateException("Invalid template preset: " + node);
             }
-            presets.add(new Preset(code, name, design));
+            presets.add(new Preset(code, name, design, readOrder(node)));
         }
         return presets;
+    }
+
+    private static List<String> readOrder(JsonNode preset) {
+        List<String> order = new ArrayList<>();
+        preset.path("order").forEach(type -> order.add(type.asText()));
+        if (order.size() != new HashSet<>(order).size()) {
+            throw new IllegalStateException("Duplicate section in template order: " + preset);
+        }
+        return order;
+    }
+
+    /** Every section must be named once, so a typo can't drop or misplace one silently. */
+    private static void applyOrder(ObjectNode pageData, Preset preset) {
+        if (preset.order().isEmpty()) {
+            return;
+        }
+        Map<String, JsonNode> byType = new HashMap<>();
+        pageData.get("blocks").forEach(block -> byType.put(block.path("type").asText(), block));
+        if (!byType.keySet().equals(Set.copyOf(preset.order()))) {
+            throw new IllegalStateException("Template order must name every section: " + preset.code());
+        }
+        ArrayNode ordered = pageData.putArray("blocks");
+        for (String type : preset.order()) {
+            ordered.add(((ObjectNode) byType.get(type)).put("order", ordered.size()));
+        }
     }
 
     @SneakyThrows
@@ -141,6 +170,7 @@ public class TemplateSeeder implements CommandLineRunner {
                                   ]
                                 }
                                 """);
+        applyOrder(pageData, preset);
         // The renderer reads `design` first; block style tokens only matter for legacy pages.
         pageData.set("design", preset.design().deepCopy());
         return pageData;

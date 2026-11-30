@@ -3,6 +3,8 @@ import type { PageData } from '../api/types'
 import { getPageDesign, pageLook, partClassNames, readableColor, themeFeatures, tokenStyle } from '../editor/model'
 import { AccountBlock } from './AccountBlock'
 import { CountdownBlock } from './CountdownBlock'
+import { DaylightPage } from './DaylightPage'
+import { dayVars } from './daylight'
 import { fontStack, fontVars, loadInvitationFont } from './fonts'
 import { GalleryBlock } from './GalleryBlock'
 import { GuestbookBlock } from './GuestbookBlock'
@@ -24,8 +26,9 @@ interface Props {
 export function PageRenderer({ pageData, weddingDate, invitationId, interactive, guestWrites = interactive }: Props) {
   const design = getPageDesign(pageData)
   const look = pageLook(design)
-  const { serif, script, display } = look.fonts
-  useEffect(() => { void loadInvitationFont(design.fontFamily, { serif, script, display }) }, [design.fontFamily, serif, script, display])
+  const { serif, script, display, ui } = look.fonts
+  useEffect(() => { void loadInvitationFont(design.fontFamily, { serif, script, display, ui }) }, [design.fontFamily, serif, script, display, ui])
+  const daylight = look.parts.composition === 'daylight'
   const accent = readableColor(design.accentColor, design.backgroundColor)
   const ink = readableColor('#36302b', design.backgroundColor)
   const soft = readableColor('#74695e', design.backgroundColor)
@@ -33,6 +36,7 @@ export function PageRenderer({ pageData, weddingDate, invitationId, interactive,
     '--invite-bg': design.backgroundColor, '--invite-accent': accent, '--invite-ink': ink,
     '--invite-soft': soft, '--invite-size': design.fontSize === 'larger' ? '20px' : design.fontSize === 'large' ? '18px' : '16px',
     '--invite-font': fontStack(look.fonts, design.fontFamily),
+    ...(daylight ? dayVars(design.backgroundColor, design, look.tokens) : {}),
     ...fontVars(look.fonts), ...tokenStyle(look.tokens),
   } as CSSProperties
   const blocks = [...(pageData?.blocks ?? [])].filter(b => b.visible).sort((a, b) => a.order - b.order)
@@ -45,7 +49,8 @@ export function PageRenderer({ pageData, weddingDate, invitationId, interactive,
   return (
     <div className={['page-renderer', ...partClassNames(look.parts), ...(reveal ? ['has-reveal'] : [])].join(' ')} style={style}>
       <div className="page-sheet" ref={sheet}>
-        {blocks.map(original => {
+        {daylight && <DaylightPage blocks={blocks} design={design} look={look} weddingDate={weddingDate} invitationId={invitationId} interactive={interactive} guestWrites={guestWrites} />}
+        {!daylight && blocks.map(original => {
           const block = { ...original, style: { ...original.style, bgColor: design.backgroundColor, accentColor: accent } }
           let rendered
           switch (block.type) {
