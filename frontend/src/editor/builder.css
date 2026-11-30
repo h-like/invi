@@ -189,3 +189,4 @@
 .reference-candidates { grid-template-columns: repeat(3, 1fr); margin: 8px 0 12px; }
 .reference-candidates .design-swatch { min-height: 72px; font-size: 16px; }
 .reference-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.reference-undo { margin-top: 8px; }

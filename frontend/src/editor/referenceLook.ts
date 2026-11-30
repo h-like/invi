@@ -1,5 +1,6 @@
 import type { HeroLayout, PageDesign } from '../api/types.ts'
 import { contrastRatio, DESIGN_PRESETS, HERO_LAYOUTS, isHexColor, PART_LABELS, PART_OPTIONS, TOKEN_KINDS, withPart, withToken, type PartSlot, type ThemeTokens, type TokenName } from './model.ts'
+import { MAX_PHOTO_BYTES, validatePhoto } from './photoPolicy.ts'
 
 // "Start from a reference image": the image is read in the browser and only ever turned
 // into a choice among the editor's own presets, colours and parts. Nothing is uploaded,
@@ -48,6 +49,40 @@ export function applySuggestion(design: PageDesign, suggestion: DesignSuggestion
     next = withLookKey(next, withToken(next, name, value))
   }
   return next
+}
+
+/**
+ * Accepts the same files as photo upload, but says so in terms of a reference image: it is only
+ * read on this device, so upload wording ("올릴 수 있습니다") would contradict the panel.
+ */
+export function checkReferenceFile(file: { name: string; type: string; size: number }): void {
+  try {
+    validatePhoto(file)
+  } catch {
+    if (!Number.isFinite(file.size) || file.size <= 0) throw new Error('비어 있는 이미지예요. 다른 이미지를 골라 주세요.')
+    if (file.size > MAX_PHOTO_BYTES) throw new Error('참고 이미지는 30MB 이하로 골라 주세요. 화면을 캡처한 이미지도 괜찮아요.')
+    throw new Error('JPG·PNG·WebP·HEIC 이미지를 골라 주세요.')
+  }
+}
+
+/** What [되돌리기] restores (`before`) while the design is still the one applied last (`applied`). */
+export interface SuggestionUndo { before: PageDesign; applied: PageDesign }
+
+export const sameDesign = (a: PageDesign, b: PageDesign) => JSON.stringify(a) === JSON.stringify(b)
+
+/**
+ * The undo after applying `applied` over `current`. Trying one suggestion after another keeps
+ * the couple's own design from before the first, so undo never lands on an earlier suggestion.
+ * Once they change the design themselves, that becomes the design to return to.
+ */
+export function undoAfterApply(previous: SuggestionUndo | null, current: PageDesign, applied: PageDesign): SuggestionUndo {
+  const before = previous && sameDesign(current, previous.applied) ? previous.before : current
+  return { before, applied }
+}
+
+/** Undo is offered only while nothing else changed the design since; later edits are the couple's. */
+export function canUndoSuggestion(undo: SuggestionUndo | null, design: PageDesign): undo is SuggestionUndo {
+  return undo !== null && sameDesign(design, undo.applied)
 }
 
 function withLookKey(design: PageDesign, look: PageDesign['look']): PageDesign {

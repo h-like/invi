@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { PageDesign } from '../api/types'
 import { DESIGN_PRESETS } from './model'
 import { PHOTO_ACCEPT } from './photoPolicy'
-import { analyzePalette, applySuggestion, suggestionFromColors, type ColorAnalysis, type PaletteColor } from './referenceLook'
+import { analyzePalette, applySuggestion, canUndoSuggestion, suggestionFromColors, undoAfterApply, type ColorAnalysis, type PaletteColor, type SuggestionUndo } from './referenceLook'
 
 const CANDIDATES = 3
 
@@ -23,8 +23,6 @@ function readReference(file: File, signal: AbortSignal): Promise<PaletteColor[]>
   })
 }
 
-const sameDesign = (a: PageDesign, b: PageDesign) => JSON.stringify(a) === JSON.stringify(b)
-
 /**
  * "Start from a reference image": suggests the closest preset with the image's ground and
  * accent colours. The image is read in a worker on this device and never uploaded.
@@ -35,7 +33,9 @@ export function ReferenceLookPanel({ design, onApply }: { design: PageDesign; on
   const [imageUrl, setImageUrl] = useState('')
   const [analysis, setAnalysis] = useState<ColorAnalysis | null>(null)
   const [theme, setTheme] = useState('')
-  const [undo, setUndo] = useState<{ before: PageDesign; applied: PageDesign } | null>(null)
+  // Kept across another image or [다른 이미지]: comparing suggestions must not lose the way back.
+  const [undo, setUndo] = useState<SuggestionUndo | null>(null)
+  const [justApplied, setJustApplied] = useState(false)
   const controllerRef = useRef<AbortController | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -44,10 +44,12 @@ export function ReferenceLookPanel({ design, onApply }: { design: PageDesign; on
 
   async function choose(file: File | undefined) {
     if (!file) return
+    // Cleared at once so the same file can be picked again after a failed read.
+    if (inputRef.current) inputRef.current.value = ''
     controllerRef.current?.abort()
     const controller = new AbortController()
     controllerRef.current = controller
-    setReading(true); setError(''); setAnalysis(null); setUndo(null)
+    setReading(true); setError(''); setAnalysis(null); setJustApplied(false)
     setImageUrl(URL.createObjectURL(file))
     try {
       const result = analyzePalette(await readReference(file, controller.signal))
@@ -65,18 +67,23 @@ export function ReferenceLookPanel({ design, onApply }: { design: PageDesign; on
   function apply() {
     if (!analysis) return
     const applied = applySuggestion(design, suggestionFromColors(analysis, theme))
-    setUndo({ before: design, applied })
+    setUndo(undoAfterApply(undo, design, applied))
+    setJustApplied(true)
     onApply(applied)
+  }
+
+  function undoApply(before: PageDesign) {
+    onApply(before)
+    setUndo(null); setJustApplied(false)
   }
 
   function reset() {
     controllerRef.current?.abort()
-    setAnalysis(null); setError(''); setImageUrl(''); setUndo(null)
+    setAnalysis(null); setError(''); setImageUrl(''); setJustApplied(false)
     if (inputRef.current) inputRef.current.value = ''
   }
 
-  // Undo only while nothing else changed the design since; later edits are the couple's.
-  const canUndo = undo !== null && sameDesign(design, undo.applied)
+  const canUndo = canUndoSuggestion(undo, design)
   const candidates = analysis ? analysis.ranking.slice(0, CANDIDATES).map(code => DESIGN_PRESETS.find(p => p.design.theme === code)!) : []
 
   return <section className="editor-section reference-look">
@@ -106,10 +113,13 @@ export function ReferenceLookPanel({ design, onApply }: { design: PageDesign; on
       <p className="editor-section-hint">적용하면 템플릿과 색이 바뀌고 세부 꾸미기는 초기화돼요. 입력한 내용과 사진은 그대로예요.</p>
       <div className="reference-actions">
         <button type="button" onClick={apply}>이 디자인 적용</button>
-        {canUndo && <button type="button" className="secondary-button" onClick={() => { onApply(undo.before); setUndo(null) }}>되돌리기</button>}
+        {canUndo && <button type="button" className="secondary-button" onClick={() => undoApply(undo.before)}>되돌리기</button>}
         <button type="button" className="secondary-button" onClick={reset}>다른 이미지</button>
       </div>
-      {canUndo && <p className="editor-section-hint" role="status">적용했어요. 미리보기에서 확인해 보세요.</p>}
+      {canUndo && justApplied && <p className="editor-section-hint" role="status">적용했어요. 미리보기에서 확인해 보세요. 되돌리면 처음 디자인으로 돌아가요.</p>}
+    </div>}
+    {!analysis && !reading && canUndo && <div className="reference-actions reference-undo">
+      <button type="button" className="secondary-button" onClick={() => undoApply(undo.before)}>추천 적용 전 디자인으로 되돌리기</button>
     </div>}
   </section>
 }

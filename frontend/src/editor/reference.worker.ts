@@ -1,5 +1,5 @@
-import { detectPhotoFormat, validatePhoto } from './photoPolicy'
-import { extractPalette } from './referenceLook'
+import { detectPhotoFormat } from './photoPolicy'
+import { checkReferenceFile, extractPalette } from './referenceLook'
 
 // Reads a reference image into its main colours. The image stays in this worker: it is
 // shrunk to a thumbnail's worth of pixels, read, and dropped; nothing is uploaded.
@@ -11,7 +11,7 @@ const scope = self as unknown as WorkerScope
 scope.onmessage = async ({ data: file }) => {
   let bitmap: ImageBitmap | undefined
   try {
-    validatePhoto(file)
+    checkReferenceFile(file)
     if (detectPhotoFormat(new Uint8Array(await file.slice(0, 128).arrayBuffer())) === 'heic') {
       const { heicTo } = await import('heic-to/next')
       bitmap = await heicTo({ blob: file, type: 'bitmap' })
