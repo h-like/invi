@@ -4,4 +4,4 @@ import { resolveContactEmail } from './api/config'
 export const CONTACT_EMAIL = resolveContactEmail(import.meta.env.VITE_CONTACT_EMAIL)
 
 /** Effective date shown on the privacy policy and terms. Update it whenever either text changes. */
-export const POLICY_EFFECTIVE_DATE = '2026년 12월 1일'
+export const POLICY_EFFECTIVE_DATE = '2026년 12월 8일'
