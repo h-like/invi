@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Invitation, PageData } from '../api/types.ts'
-import { createInvitationPersistence, STALE_VERSION, type PersistenceClient } from './persistence.ts'
+import { ACCESS_LOST, createInvitationPersistence, refusalMessage, STALE_VERSION, type PersistenceClient } from './persistence.ts'
 
 function draft(name = '검증 신랑'): PageData {
   return {
@@ -240,6 +240,18 @@ test('a refused save (4xx) is marked rejected and is not remembered as possibly 
   // A later stale refusal is someone else's save, not this tab's refused one.
   assert.equal((await controller.run(invitation(), draft(), false)).kind, 'stale')
   assert.equal(calls, 2)
+})
+
+test('a denied save (403) says access ended; other refusals keep the log-in hint', async () => {
+  const refuse = (status: number, message: string) => createInvitationPersistence(stub({
+    updatePageData: async () => { throw Object.assign(new Error(message), { status }) },
+  })).run(invitation(), draft(), false)
+  const denied = await refuse(403, '본인 또는 공동 편집자로 초대된 청첩장만 접근할 수 있습니다.')
+  assert.ok(denied.kind === 'save-failed' && denied.rejected && denied.denied)
+  assert.equal(refusalMessage(denied), ACCESS_LOST)
+  const expired = await refuse(401, '로그인이 필요합니다.')
+  assert.ok(expired.kind === 'save-failed' && expired.rejected && !expired.denied)
+  assert.match(refusalMessage(expired), /거절돼.*: 로그인이 필요합니다\. .*다시 로그인/)
 })
 
 test('a publish applied despite a lost response is confirmed instead of left for a stale retry', async () => {

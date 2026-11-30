@@ -71,8 +71,32 @@ export interface Invitation {
   langVariants: unknown
   /** Stored revision; page saves send it back so an older copy cannot overwrite a newer one. */
   version: number
-  /** Key to the private review page /r/{token}; null until the owner makes a link. */
+  /** Key to the private review page /r/{token}; null until the owner or co-editor makes a link. */
   reviewToken?: string | null
+  /** The caller's role: the account that made it, or its invited co-editor. */
+  role?: InvitationRole
+}
+
+export type InvitationRole = 'OWNER' | 'EDITOR'
+
+/** Who can edit an invitation (editor sharing panel). */
+export interface CoEditorStatus {
+  role: InvitationRole
+  ownerName: string
+  /** Null while there is no co-editor. */
+  coEditorName: string | null
+  /** Open invite key for /join/{token}; null when none is open, always null for the co-editor. */
+  inviteToken: string | null
+}
+
+export interface CoEditorInvitePreview {
+  invitationId: string
+  ownerName: string
+  groomName: string | null
+  brideName: string | null
+  weddingDate: string
+  /** The owner opened their own link. */
+  ownInvitation: boolean
 }
 
 export interface GuestInvitation {

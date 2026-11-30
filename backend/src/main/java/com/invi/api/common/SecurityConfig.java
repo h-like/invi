@@ -33,7 +33,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  * responses, which is an owner-only action per the 기획서 — requires a token,
  * and the service layer additionally checks that the token's member actually
  * owns the invitation (InvitationService/RsvpService/GuestbookService's
- * getOwnedOrThrow-style checks).
+ * InvitationAccess checks).
  *
  * oauth2Login() is wired only when a ClientRegistrationRepository bean exists —
  * i.e. when application-local.yml (gitignored, real Kakao/Google secrets) is on
@@ -48,7 +48,7 @@ public class SecurityConfig {
     private static final String[] SPA_PUBLIC_PATHS = {
         "/", "/index.html", "/assets/**", "/favicon.svg", "/robots.txt",
         "/templates", "/templates/*", "/login", "/oauth/callback", "/create",
-        "/invitations", "/e/*", "/e/*/guests", "/i/*", "/r/*", "/privacy", "/terms"
+        "/invitations", "/e/*", "/e/*/guests", "/i/*", "/r/*", "/join/*", "/privacy", "/terms"
     };
 
     @Bean

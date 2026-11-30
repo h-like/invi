@@ -34,7 +34,7 @@ public class InvitationController {
 
     @GetMapping
     public List<InvitationDto> listMine(Authentication authentication) {
-        return invitationService.findAllOwnedBy(currentMember.requireId(authentication));
+        return invitationService.findAllEditableBy(currentMember.requireId(authentication));
     }
 
     @GetMapping("/{id}")

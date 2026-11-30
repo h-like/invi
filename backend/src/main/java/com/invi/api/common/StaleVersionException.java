@@ -14,4 +14,17 @@ public class StaleVersionException extends ConflictException {
     public StaleVersionException() {
         super(MESSAGE);
     }
+
+    private StaleVersionException(String message) {
+        super(message);
+    }
+
+    /** Names the other person when the newer copy was saved by someone else (the co-editor or owner). */
+    public static StaleVersionException savedBy(String name) {
+        if (name == null || name.isBlank()) {
+            return new StaleVersionException();
+        }
+        return new StaleVersionException(
+                name.strip() + "님이 먼저 저장한 내용이 있어 저장하지 않았습니다. 최신 내용을 확인한 뒤 다시 편집해 주세요.");
+    }
 }

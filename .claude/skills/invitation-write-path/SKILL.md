@@ -14,17 +14,17 @@ description: 청첩장(Invitation)이나 그에 딸린 데이터(page_data·lang
 
 | 질문 | 답에 따라 |
 |---|---|
-| 누가 부르나? 소유자 / 하객(익명) / 토큰 소지자 | 1번(소유권) 또는 5번(공개 응답) |
+| 누가 부르나? 소유자·공동 편집자 / 하객(익명) / 토큰 소지자 | 1번(소유권) 또는 5번(공개 응답) |
 | 청첩장 엔티티 필드가 바뀌나? | 바뀌면 `@Version`이 오른다 → 3번 전체 적용 |
 | JSONB(`pageData`·`langVariants`)를 받거나 내보내나? | 2번 |
 | 이미지(R2 키) 참조가 늘거나 줄거나, 쓰일 수 있게 되나? | 4번 |
 | 응답이 하객/외부에 나가나? | 5번 |
 | 스키마가 바뀌나? | `schema-change` 스킬도 같이 따른다 |
 
-## 1. 인증과 소유권 (소유자용 엔드포인트)
+## 1. 인증과 소유권 (소유자·공동 편집자용 엔드포인트)
 
 - 컨트롤러는 `CurrentMember.requireId(authentication)`으로 memberId를 꺼낸다. **memberId를 요청 바디/파라미터로 받지 않는다.**
-- 서비스는 반드시 `getOwnedOrThrow(memberId, id)`를 거친다 → 아니면 `ForbiddenException`(403). 로그인만 확인하고 소유권을 빼먹는 게 이 프로젝트에서 제일 흔한 실수다.
+- 서비스는 반드시 `InvitationAccess.requireEditor(memberId, id)`(소유자·공동 편집자)를 거친다. 공동 편집자 관리처럼 소유자만 할 일은 `requireOwner` → 아니면 `ForbiddenException`(403). 로그인만 확인하고 소유권을 빼먹는 게 이 프로젝트에서 제일 흔한 실수다.
 - RSVP·방명록·미디어처럼 청첩장에 딸린 데이터도 같다(`RsvpService`/`GuestbookService`/`MediaService`의 같은 패턴). 하위 리소스 id만 받았다면 그 리소스가 **그 청첩장에 속하는지**까지 확인한다.
 - 공개(비로그인) 엔드포인트를 추가하면 `common/SecurityConfig`의 `permitAll` 목록에 정확한 메서드+경로로만 연다. 공개 **쓰기**면 `GuestWriteRateLimiter`를 적용한다(`docs/GUEST_RATE_LIMIT.md`).
 - `/api/**` 인증 실패는 401(JSON)이어야 한다 — 기존 entry point 설정을 건드리지 않는다.
@@ -50,7 +50,8 @@ description: 청첩장(Invitation)이나 그에 딸린 데이터(page_data·lang
 - **엔티티 상태 변경은 의도가 드러나는 메서드로**(`publish()`, `updateWeddingDate()` …). `@Setter` 금지.
 - 클라이언트가 덮어쓸 수 있는 내용을 보내는 쓰기라면 `expectedVersion`을 받아 미디어 잠금 **안에서** 비교하고, 다르면 `StaleVersionException`(409, `code: STALE_VERSION`).
 - 응답은 `flushedDto(invitation)` — flush 전에 DTO를 만들면 옛 version이 나가서 편집기의 다음 저장이 늘 충돌한다.
-- **버전을 올리면 안 되는 부수 데이터**(예: `reviewToken`)는 엔티티를 고치지 말고 리포지토리 벌크 `@Modifying` 업데이트로 쓴다(`InvitationRepository.updateReviewToken`). `@OptimisticLock(excluded = true)`는 이 환경에서 효과가 없었다.
+- **버전을 올리면 안 되는 부수 데이터**(예: `reviewToken`, `coEditorInviteToken`)는 엔티티를 고치지 말고 리포지토리 벌크 `@Modifying` 업데이트로 쓴다(`InvitationRepository.updateReviewToken`). `@OptimisticLock(excluded = true)`는 이 환경에서 효과가 없었다.
+- 실제로 바뀔 때만 `markSavedBy(...)`를 부른다(충돌 문구에 저장한 사람을 보여 준다). 바뀌지 않은 쓰기에 부르면 그 자체로 version이 오른다.
 - 멱등이어야 하는 전환(예: 이미 DRAFT인데 `unpublish`)은 변화가 없으면 version도 안 오르게 엔티티 메서드에서 조기 반환한다.
 
 ## 4. 미디어 잠금과 참조 추적
@@ -61,7 +62,7 @@ R2 정리 작업과 경합하지 않도록, 청첩장 쓰기는 모두 트랜잭
 @Transactional
 public InvitationDto something(UUID memberId, UUID id, ...) {
     lifecycle.lock();                              // 맨 먼저 — 소유권 조회보다도 앞
-    Invitation invitation = getOwnedOrThrow(memberId, id);
+    Invitation invitation = access.requireEditor(memberId, id);
     ...
 }
 ```
@@ -80,7 +81,7 @@ public InvitationDto something(UUID memberId, UUID id, ...) {
   - 공개됐지만 그 블록이 숨겨져 있으면 **403**(`GuestPageView.hasVisibleBlock(pageData, "<type>")`가 false → `ForbiddenException`). 기존 데이터는 지우지 않는다. 하객용 조회는 빈 목록.
   - 접속 한도(`rateLimiter.acquire`)는 이 조회 **뒤**에 건다 — 없는 id로 한도 항목이 생기지 않게.
 - 확인 링크(`/review/*`)는 상태와 무관하게 보여주지만 쓰기는 받지 않는다.
-- 저장본·편집용(소유자) 응답은 필터하지 않는다.
+- 저장본·편집용(소유자·공동 편집자) 응답은 필터하지 않는다.
 - 응답 DTO에 member 정보·내부 id·`reviewToken`이 섞이지 않았는지 본다.
 - 하객 응답에 개인정보 필드가 새로 들어가면 `/privacy` 문구와 `site.ts` 시행일 점검(`schema-change` 스킬 참고).
 

@@ -31,7 +31,22 @@ public interface InvitationRepository extends JpaRepository<Invitation, UUID> {
     @Query("update Invitation i set i.reviewToken = :token where i.id = :id")
     int updateReviewToken(@Param("id") UUID id, @Param("token") String token);
 
-    List<Invitation> findAllByMemberIdOrderByCreatedAtDescIdDesc(UUID memberId);
+    Optional<Invitation> findByCoEditorInviteToken(String coEditorInviteToken);
+
+    boolean existsByCoEditorInviteToken(String coEditorInviteToken);
+
+    /** Bulk update for the same reason as {@link #updateReviewToken}: never bumps {@code @Version}. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Invitation i set i.coEditorInviteToken = :token where i.id = :id")
+    int updateCoEditorInviteToken(@Param("id") UUID id, @Param("token") String token);
+
+    /** Invitations the member owns or co-edits, newest first (id breaks ties so the order is stable). */
+    @Query("""
+            select i from Invitation i
+            where i.member.id = :memberId
+               or exists (select 1 from InvitationCollaborator c where c.invitation = i and c.member.id = :memberId)
+            order by i.createdAt desc, i.id desc""")
+    List<Invitation> findAllEditableBy(@Param("memberId") UUID memberId);
 
     List<Invitation> findByPlanAndWeddingDateBeforeOrderByWeddingDateAscIdAsc(Plan plan, LocalDate date, Limit limit);
 }

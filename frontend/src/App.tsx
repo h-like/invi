@@ -12,6 +12,7 @@ import { MyInvitationsPage } from './pages/MyInvitationsPage'
 import { TemplateDetailPage } from './pages/TemplateDetailPage'
 import { TemplatesPage } from './pages/TemplatesPage'
 import { InvitationBuilderPage } from './pages/InvitationBuilderPage'
+import { JoinCoEditorPage } from './pages/JoinCoEditorPage'
 import { GuestManagementPage } from './pages/GuestManagementPage'
 import { GuestPage } from './pages/GuestPage'
 import { ReviewPage } from './pages/ReviewPage'
@@ -44,6 +45,7 @@ const router = createBrowserRouter([
           { path: '/invitations', element: <RequireAuth><MyInvitationsPage /></RequireAuth> },
           { path: '/e/:id', element: <RequireAuth><InvitationBuilderPage /></RequireAuth> },
           { path: '/e/:id/guests', element: <RequireAuth><GuestManagementPage /></RequireAuth> },
+          { path: '/join/:token', element: <RequireAuth><JoinCoEditorPage /></RequireAuth> },
         ],
       },
       { path: '/i/:slug', element: <GuestPage /> },

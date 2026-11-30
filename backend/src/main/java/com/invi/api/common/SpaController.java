@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 @Profile({"https-test", "prod"})
 public class SpaController {
     @GetMapping(path = {"/", "/templates", "/templates/{id}", "/login", "/oauth/callback", "/create",
-            "/invitations", "/e/{id}", "/e/{id}/guests", "/r/{token}", "/privacy", "/terms"},
+            "/invitations", "/e/{id}", "/e/{id}/guests", "/r/{token}", "/join/{token}", "/privacy", "/terms"},
             produces = MediaType.TEXT_HTML_VALUE)
     public String shell() { return "forward:/index.html"; }
 

@@ -28,7 +28,7 @@ invi/
 
 - `common` — BaseEntity, JPA/Security 설정, 배포 가드, 아직 도메인이 정해지지 않은 공용 코드
 - `account` — Member(신랑신부 계정), 인증
-- `invitation` — Invitation(청첩장 본체), 하객 응답 뷰, 만료 배치
+- `invitation` — Invitation(청첩장 본체), InvitationCollaborator(공동 편집자), InvitationAccess(접근 권한 판단), 하객 응답 뷰, 만료 배치
 - `template` — Template(템플릿 프리셋)
 - `rsvp` — Rsvp(참석 응답)
 - `guestbook` — GuestbookEntry(방명록)
@@ -52,6 +52,13 @@ invi/
 **확인 링크와 비공개 전환**: 소유자가 `POST /{id}/review-link`로 추측 불가 토큰(`reviewToken`)을 만들어 `/r/{token}`으로 공유한다. 상태와 무관하게 저장본을 하객 화면 그대로(숨긴 블록 제외) 보여주되 RSVP·방명록은 받지 않는다. `DELETE`하면 즉시 404, 다시 만들면 새 주소. 토큰은 `@Version`을 올리지 않도록 벌크 업데이트(`updateReviewToken`)로만 쓴다. 공개 후 비공개로 되돌려도 응답·방명록은 보존된다.
 
 **편집기 자동 저장**: 비공개(DRAFT) 청첩장만 입력이 멈추고 2.5초 뒤(계속 입력해도 최대 10초), 탭이 숨겨질 때(`visibilitychange`·`pagehide`) `PUT /page-data`를 보낸다(`editor/autosave.ts`). 쓰기는 반드시 같은 `createInvitationPersistence` 가드를 거치고, 수동 저장·공개·예식일·비공개 전환·최신 내용 불러오기는 `editor/manualWrites.ts`로 하나씩만 실행되고, 진행 중인 자동 저장을 기다린 뒤 그 안에서 최신 복사본(ref)을 읽어 보낸다. 409면 자동 저장을 멈추고(덮어쓰기 없음) 최신 내용을 불러오거나 수동 저장이 성공해야만 충돌 표시(`stale`)를 지우고 다시 켠다 — 비공개 전환 등 다른 쓰기는 충돌 표시를 지우지 않는다. 네트워크 오류는 지수 백오프로 재시도하고, 서버가 거절한 요청(409 충돌 외 4xx, 예: 로그인 만료)은 타이머·입력으로는 재시도하지 않고(탭이 숨겨질 때만 한 번 시도) [다시 시도]나 수동 저장을 기다린다. 이 안내 배너는 입력해도 지워지지 않고 저장이 성공하거나 저장할 내용이 없어질 때까지 남는다(`autosaveRefusal`, 후자는 [다시 시도]로 확인). 사진 처리 중·실패가 남아 있으면 건너뛴다. 수동 저장 중에 입력한 내용은 지우지 않고 저장 뒤 변경 사항으로 남긴다(`draftAfterSave`). 비공개 상태의 확인 링크(`/r/{token}`)에는 자동 저장된 내용이 곧바로 보인다 — 확인 링크는 소유자가 고른 사람에게만 주는 것이라 받아들였고, 편집기 안내 문구로 알린다. 공개 중에는 자동 저장하지 않는다 — 저장이 바로 하객 화면에 나가서 반쯤 입력한 계좌번호 등이 노출될 수 있기 때문이다.
+
+**공동 편집자**: 소유자가 한 명(보통 예비 배우자)을 초대해 두 계정이 같은 청첩장을 고친다. `invitation_collaborator`(V5, 청첩장당 하나 — `invitation_id` 유니크).
+- **초대**: 소유자가 `POST /{id}/co-editor/invite`로 일회용 토큰(`coEditorInviteToken`)을 만들어 `/join/{token}`을 보내고, 받은 사람이 로그인한 채 `POST /api/co-editor-invites/{token}/accept`하면 링크가 닫힌다(소유자 본인 수락·이미 공동 편집자가 있을 때의 새 초대는 409). `DELETE /{id}/co-editor`로 소유자가 내보내거나 공동 편집자가 나간다(즉시 403).
+- **권한**: 공동 편집자는 편집·공개·비공개 전환·확인 링크·사진·응답/방명록 관리까지 소유자와 같다(둘 다 같은 혼주라서). 소유자 전용은 초대·초대 취소·내보내기뿐이다(청첩장 삭제 API가 생기면 소유자 전용). 계정당 개수(`InvitationQuota`)는 소유한 청첩장만 센다.
+- **버전**: 토큰은 확인 링크처럼 벌크 업데이트로만 쓰고(`updatable = false` — flush가 사용한 초대를 되살리지 못하게) 관계는 별도 테이블이라, 초대·수락·내보내기는 `@Version`을 올리지 않는다. 쓰기는 `MediaLifecycle.lock()`으로 동시 수락을 막는다.
+- **저장자**: `lastSavedBy`는 페이지·예식일·공개 상태가 **실제로 바뀔 때만** 기록한다(같은 내용 저장에 기록하면 그 자체로 버전이 올라 상대 저장이 괜히 충돌한다). 409 `STALE_VERSION`은 상대가 저장했으면 "○○님이 먼저 저장한…", 같은 계정의 다른 탭이거나 Hibernate `@Version`으로 잡힌 경우는 기존 문구다.
+- 만료 배치는 공동 편집자 행도 지운다(FK `ON DELETE CASCADE`는 보조). UI는 `editor/CoEditorPanel.tsx`, `pages/JoinCoEditorPage.tsx`, 내 청첩장 목록(`InvitationDto.role`).
 
 **테이블명 예외**: `user`는 PostgreSQL 예약어라 엔티티명을 `Member`로 한다(기획서의 "User"와 동일 개념).
 
@@ -86,7 +93,8 @@ invi/
 | 엔티티 | 테이블 | 핵심 필드 | 비고 |
 |---|---|---|---|
 | `Member` | `member` | provider(LOCAL/KAKAO/GOOGLE), providerId, email, name, passwordHash | providerId+provider 유니크. `LOCAL`은 providerId가 이메일이고 `passwordHash` 사용, 소셜은 비어 있음 |
-| `Invitation` | `invitation` | member, slug(unique), template, weddingDate, plan(FREE/PAID), status(DRAFT/PUBLISHED/ARCHIVED), pageData(jsonb), langVariants(jsonb), expiresAt, version, reviewToken(unique, nullable) | slug는 서브도메인과 1:1. `expiresAt`은 만료 배치가 쓰지 않는다 |
+| `Invitation` | `invitation` | member, slug(unique), template, weddingDate, plan(FREE/PAID), status(DRAFT/PUBLISHED/ARCHIVED), pageData(jsonb), langVariants(jsonb), expiresAt, version, reviewToken(unique, nullable), coEditorInviteToken(unique, nullable), lastSavedBy(nullable) | slug는 서브도메인과 1:1. `expiresAt`은 만료 배치가 쓰지 않는다 |
+| `InvitationCollaborator` | `invitation_collaborator` | invitation(unique), member | 공동 편집자, 청첩장당 하나. 위 "공동 편집자" 참고 |
 | `Template` | `template` | code(unique), name, category, defaultPageData(jsonb), thumbnailUrl | 원본은 `frontend/src/editor/themes.json` 하나(에디터와 `TemplateSeeder`가 공유). `code` = `category` = `design.theme`. 부팅마다 code 기준 생성·동기화, 목록에서 빠진 행도 지우지 않음 |
 | `Rsvp` | `rsvp_response` | invitation, guestName, attending, guestCount, message, side(GROOM/BRIDE), meal(YES/NO/UNDECIDED) | 로그인 없이 제출. side·meal nullable(이전 클라이언트 호환), 불참이면 meal 저장 안 함 |
 | `GuestbookEntry` | `guestbook_entry` | invitation, author, message, deletedAt | 관리자 소프트 삭제 |
@@ -101,8 +109,8 @@ invi/
 
 - **소셜 로그인 흐름**: `GET /oauth2/authorization/{kakao|google}` → `CustomOAuth2UserService`가 제공자별 응답을 `(provider, providerId, email, name)`으로 매핑해 `Member` find-or-create → `OAuth2LoginSuccessHandler`가 JWT를 발급해 `{FRONTEND_BASE_URL}/oauth/callback?token=...`로 → `OAuthCallbackPage`가 저장 후 `/api/auth/me`.
 - **요청 인증**: `JwtAuthenticationFilter`가 `Authentication#getName()`에 `Member.id`를 심고, 컨트롤러는 `CurrentMember.requireId(authentication)`으로 꺼낸다. memberId를 요청 바디로 받지 않는다.
-- **소유권**: 로그인만으로는 부족하다. 청첩장에 종속된 데이터는 서비스가 `getOwnedOrThrow`로 소유자인지 확인하고 아니면 403 — 이걸 빼먹는 게 제일 흔한 실수다.
-- **공개 엔드포인트**(`SecurityConfig`): `GET /api/templates/**`, `GET /api/invitations/slug/**`, `GET /api/invitations/slug-available`, `GET /api/invitations/review/*`(토큰이 곧 권한), `POST /api/invitations/*/rsvps`, `GET`/`POST /api/invitations/*/guestbook`(게시된 청첩장에서 방명록이 보일 때만 글을 준다). 소유자용 방명록 전체 조회는 `GET .../guestbook/manage`, RSVP 열람 `GET .../rsvps`는 로그인 필요. 그 외 `/api/**`는 전부 로그인 필요. 공개 쓰기는 `GuestWriteRateLimiter`로 한도(429, `docs/GUEST_RATE_LIMIT.md`).
+- **소유권**: 로그인만으로는 부족하다. 청첩장에 종속된 데이터는 서비스가 `InvitationAccess.requireEditor`(소유자·공동 편집자), 소유자만 할 일은 `requireOwner`로 확인하고 아니면 403 — 이걸 빼먹는 게 제일 흔한 실수다. 서비스마다 `invitation.getMember()`를 직접 비교하지 않는다.
+- **공개 엔드포인트**(`SecurityConfig`): `GET /api/templates/**`, `GET /api/invitations/slug/**`, `GET /api/invitations/slug-available`, `GET /api/invitations/review/*`(토큰이 곧 권한), `POST /api/invitations/*/rsvps`, `GET`/`POST /api/invitations/*/guestbook`(게시된 청첩장에서 방명록이 보일 때만 글을 준다). 편집 권한자(소유자·공동 편집자)용 방명록 전체 조회는 `GET .../guestbook/manage`, RSVP 열람 `GET .../rsvps`는 로그인 필요. 그 외 `/api/**`는 전부 로그인 필요. 공개 쓰기는 `GuestWriteRateLimiter`로 한도(429, `docs/GUEST_RATE_LIMIT.md`).
 - **인증 실패**: `/api/**`는 로그인 페이지 302 대신 401 JSON(SPA fetch가 HTML 리다이렉트에 깨지지 않게).
 - **비밀값**: OAuth client-id·secret, JWT 키, R2 키는 gitignored `backend/src/main/resources/application-local.yml`. 새 clone에서는 직접 만든다. JWT 시크릿이 없으면 개발용 기본값으로 폴백 — 운영에서는 반드시 실제 값.
 - **외부 콘솔 설정(사람이 직접)**: Kakao/Google 콘솔에 리다이렉트 URI `http://localhost:8080/login/oauth2/code/{kakao|google}` 등록. Kakao는 "카카오 로그인" 활성화 + 동의항목(닉네임, 이메일)을 켜야 실제 이메일이 온다(안 켜면 `{providerId}@kakao.invi.local`).
@@ -112,7 +120,7 @@ invi/
 
 `com.invi.api.media`. 백엔드를 거치지 않는 presigned URL 방식(아키텍처 문서 02번).
 
-- **흐름**: 프론트가 최적화한 파일 정보로 `POST /api/invitations/{id}/media/presign` → 소유권 확인 후 `invitations/{invitationId}/{uuid}.{ext}` presigned PUT(5분) 발급 → 프론트가 R2에 **직접** PUT → `POST /api/invitations/{id}/media`로 attach해 `MediaAsset` 생성.
+- **흐름**: 프론트가 최적화한 파일 정보로 `POST /api/invitations/{id}/media/presign` → 편집 권한(`requireEditor`) 확인 후 `invitations/{invitationId}/{uuid}.{ext}` presigned PUT(5분) 발급 → 프론트가 R2에 **직접** PUT → `POST /api/invitations/{id}/media`로 attach해 `MediaAsset` 생성.
 - **R2 미설정 시**: `invi.r2.account-id`가 비면 S3 빈을 만들지 않고, 업로드 시점에만 503(`StorageUnavailableException`) — CI·새 clone에서도 앱이 기동해야 하므로.
 - **외부 설정(사람이 직접)**: R2 버킷·API 토큰 발급, **버킷 CORS에 프론트 오리진의 `PUT` 허용**(배포 도메인도), `public-base-url` 결정.
 - 대표 사진·갤러리의 형식·크기·최적화·검증 규칙은 `docs/PHOTO_UPLOAD.md`.
@@ -143,7 +151,7 @@ invi/
 
 - Vite + React + TypeScript + `react-router-dom` Data Router(`src/App.tsx`). 라우트를 추가·삭제하면 이 목록도 고친다.
   - 공개: `/`, `/templates`, `/templates/:id`, `/login`, `/oauth/callback`, `/privacy`, `/terms`
-  - 로그인 필요(`RequireAuth`): `/create`, `/invitations`, `/e/:id`(편집기), `/e/:id/guests`(응답 관리)
+  - 로그인 필요(`RequireAuth`): `/create`, `/invitations`, `/e/:id`(편집기), `/e/:id/guests`(응답 관리), `/join/:token`(공동 편집 초대 수락)
   - 하객용(공통 레이아웃 밖): `/i/:slug`(공개 청첩장), `/r/:token`(확인 링크)
 - **하객 기기에서 제3자 요청이 나가지 않게 한다.** 웹폰트는 npm 패키지로 자체 호스팅(CDN 금지)하고 `blocks/fonts.ts`가 쓰는 서체만 지연 로딩한다.
 - **템플릿의 생김새는 데이터다.** 새 테마는 `themes.json`만으로, 새 디자인 요소는 파츠 슬롯 값 + `part-<slot>-<value>` CSS로 추가한다(테마 이름 셀렉터 금지). `parts`/`tokens`/`fonts`는 `design` 밖에 둬서 기존 청첩장도 템플릿 개선을 받는다. 사용자 꾸미기(`design.look`)는 `sanitizeLook` 허용값만 받는다. 절차는 `template-design-system` 스킬.

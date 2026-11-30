@@ -54,6 +54,7 @@ class InvitationServiceTest {
     @Mock private MemberRepository memberRepository;
     @Mock private TemplateRepository templateRepository;
     @Mock private MediaLifecycle lifecycle;
+    @Mock private InvitationCollaboratorRepository collaboratorRepository;
 
     private InvitationService invitationService;
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -62,7 +63,7 @@ class InvitationServiceTest {
     void setUp() {
         invitationService =
                 new InvitationService(invitationRepository, memberRepository, templateRepository, objectMapper, lifecycle,
-                        new InvitationQuota(3));
+                        new InvitationQuota(3), new InvitationAccess(invitationRepository, collaboratorRepository));
     }
 
     private static Member ownerWithId(UUID id) {
@@ -262,7 +263,7 @@ class InvitationServiceTest {
     }
 
     @Test
-    void findAllOwnedBy_returnsOnlyTheCallersInvitations() {
+    void findAllEditableBy_returnsTheCallersInvitationsWithTheirRole() {
         UUID ownerId = UUID.randomUUID();
         Template template = Template.builder().name("클래식").category("classic").build();
         Invitation newer =
@@ -279,11 +280,12 @@ class InvitationServiceTest {
                         .template(template)
                         .member(ownerWithId(ownerId))
                         .build();
-        when(invitationRepository.findAllByMemberIdOrderByCreatedAtDescIdDesc(ownerId)).thenReturn(List.of(newer, older));
+        when(invitationRepository.findAllEditableBy(ownerId)).thenReturn(List.of(newer, older));
 
-        List<InvitationDto> result = invitationService.findAllOwnedBy(ownerId);
+        List<InvitationDto> result = invitationService.findAllEditableBy(ownerId);
 
         assertThat(result).extracting(InvitationDto::slug).containsExactly("newer", "older");
+        assertThat(result).extracting(InvitationDto::role).containsOnly(InvitationRole.OWNER);
     }
 
     @Test

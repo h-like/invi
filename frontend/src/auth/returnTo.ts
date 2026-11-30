@@ -8,7 +8,7 @@ export function safeReturnTo(value: string | null | undefined): string {
   try {
     const target = new URL(value, 'https://invi.invalid')
     const pathname = target.pathname
-    if (target.origin !== 'https://invi.invalid' || !/^\/(?:$|(?:create|invitations)\/?$|(?:templates|e|i)(?:\/|$))/.test(pathname)) return '/invitations'
+    if (target.origin !== 'https://invi.invalid' || !/^\/(?:$|(?:create|invitations)\/?$|(?:templates|e|i|join)(?:\/|$))/.test(pathname)) return '/invitations'
     return target.pathname + target.search + target.hash
   } catch { return '/invitations' }
 }

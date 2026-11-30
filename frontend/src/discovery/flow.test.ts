@@ -9,6 +9,8 @@ test('selected template and editor destinations survive login encoding', () => {
   assert.equal(safeReturnTo(target), target)
   assert.equal(new URLSearchParams(loginPath(target).split('?')[1]).get('returnTo'), target)
   assert.equal(safeReturnTo('/e/test/guests?tab=rsvp#top'), '/e/test/guests?tab=rsvp#top')
+  // A partner opening a co-editor invite logs in first and must land back on the invite.
+  assert.equal(safeReturnTo('/join/invite-token'), '/join/invite-token')
 })
 
 test('login return paths reject external destinations and auth loops', () => {

@@ -5,6 +5,7 @@ import com.invi.api.common.GuestWriteRateLimiter;
 import com.invi.api.common.NotFoundException;
 import com.invi.api.invitation.GuestPageView;
 import com.invi.api.invitation.Invitation;
+import com.invi.api.invitation.InvitationAccess;
 import com.invi.api.invitation.InvitationRepository;
 import com.invi.api.invitation.InvitationStatus;
 import java.util.List;
@@ -19,6 +20,7 @@ public class RsvpService {
     private final RsvpRepository rsvpRepository;
     private final InvitationRepository invitationRepository;
     private final GuestWriteRateLimiter rateLimiter;
+    private final InvitationAccess access;
 
     public RsvpDto submit(UUID invitationId, CreateRsvpRequest request, String clientAddress) {
         Invitation invitation =
@@ -55,15 +57,9 @@ public class RsvpService {
         }
     }
 
-    /** RSVP 응답 열람은 기획서 5번대로 관리자(청첩장 소유자) 전용이다. */
+    /** RSVP 응답 열람은 기획서 5번대로 관리자(청첩장 소유자·공동 편집자) 전용이다. */
     public List<RsvpDto> findByInvitation(UUID memberId, UUID invitationId) {
-        Invitation invitation =
-                invitationRepository
-                        .findById(invitationId)
-                        .orElseThrow(() -> new NotFoundException("청첩장을 찾을 수 없습니다: " + invitationId));
-        if (!invitation.getMember().getId().equals(memberId)) {
-            throw new ForbiddenException("본인 소유의 청첩장만 접근할 수 있습니다.");
-        }
+        access.requireEditor(memberId, invitationId);
         return rsvpRepository.findByInvitationIdOrderByCreatedAtDescIdDesc(invitationId).stream().map(this::toDto).toList();
     }
 

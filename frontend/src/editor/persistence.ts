@@ -10,8 +10,11 @@ export interface PersistenceClient {
 
 export type PersistenceOutcome =
   | { kind: 'busy' }
-  /** `rejected`: the server refused it (4xx), so sending the same request again would fail too. */
-  | { kind: 'save-failed'; detail: string; rejected?: true }
+  /**
+   * `rejected`: the server refused it (4xx), so sending the same request again would fail too.
+   * `denied`: refused because this account may not edit the invitation (any more).
+   */
+  | { kind: 'save-failed'; detail: string; rejected?: true; denied?: true }
   /** Someone saved a newer copy first. Nothing was written; retrying would be refused again. */
   | { kind: 'stale'; detail: string }
   | { kind: 'publish-failed'; saved: Invitation; detail: string }
@@ -38,6 +41,19 @@ export const STALE_VERSION = 'STALE_VERSION'
 
 function isStaleVersion(error: unknown): boolean {
   return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === STALE_VERSION
+}
+
+function isForbidden(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { status?: unknown }).status === 403
+}
+
+/** Shown when a save is denied: logging in again does not help someone who was removed. */
+export const ACCESS_LOST = '이 계정으로는 이제 이 청첩장을 편집할 수 없어요. 함께 편집이 끝났거나 다른 계정으로 로그인했을 수 있어요. 입력한 내용은 화면에 남아 있지만 저장되지 않으니 필요한 글은 복사해 두세요. 다시 초대받거나 편집할 수 있는 계정으로 로그인한 뒤 다시 시도해 주세요.'
+
+/** Why autosave stopped, and what would help: it is not retried on a timer after a refusal. */
+export function refusalMessage(result: { detail: string; denied?: true }): string {
+  if (result.denied) return ACCESS_LOST
+  return '자동 저장이 거절돼 지금은 자동으로 저장되지 않아요: ' + result.detail.replace(/[.\s]+$/, '') + '. 입력 내용은 화면에 그대로 있어요. 다시 로그인하는 등 문제를 해결한 뒤 [다시 시도]를 눌러 주세요.'
 }
 
 function errorDetail(error: unknown, fallback: string): string {
@@ -94,7 +110,7 @@ export function createInvitationPersistence(client: PersistenceClient) {
           if (isStaleVersion(error)) return { kind: 'stale', detail: errorDetail(error, '다른 곳에서 먼저 저장된 내용이 있습니다.') }
           const detail = errorDetail(error, '서버와 연결하지 못했습니다.')
           // A 4xx was refused outright: nothing landed, and the same request would be refused again.
-          if (isClientError(error)) return { kind: 'save-failed', detail, rejected: true }
+          if (isClientError(error)) return { kind: 'save-failed', detail, rejected: true, ...(isForbidden(error) ? { denied: true as const } : {}) }
           const sent = canonicalJson(pageData)
           unconfirmed = { id: invitation.id, from: invitation.version, version, applied: current => canonicalJson(current.pageData) === sent }
           return { kind: 'save-failed', detail }

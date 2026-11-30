@@ -51,9 +51,26 @@ class InvitationRepositoryTest {
         List<UUID> expected = Stream.of(Stream.of(newest.getId()), ties.stream(), Stream.of(oldest.getId()))
                 .flatMap(s -> s).toList();
 
-        assertThat(invitations.findAllByMemberIdOrderByCreatedAtDescIdDesc(member.getId()))
+        assertThat(invitations.findAllEditableBy(member.getId()))
                 .extracting(Invitation::getId)
                 .containsExactlyElementsOf(expected);
+    }
+
+    @Test
+    void includesCoEditedInvitations_butNotOtherPeoples_andCountsOnlyOwnedOnes() {
+        Member partner = Member.builder().provider(AuthProvider.KAKAO).providerId("inv-" + UUID.randomUUID())
+                .email("inv2@example.invalid").name("partner").build();
+        entityManager.persist(partner);
+        Invitation shared = save("2026-01-01T00:00:00Z");
+        save("2026-02-01T00:00:00Z");
+        entityManager.persist(InvitationCollaborator.of(shared, partner));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(invitations.findAllEditableBy(partner.getId())).extracting(Invitation::getId)
+                .containsExactly(shared.getId());
+        // The per-account quota is about what the account created, so co-editing uses none of it.
+        assertThat(invitations.countByMemberId(partner.getId())).isZero();
     }
 
     /** createdAt comes from auditing, so the test pins it afterwards to control the order. */
