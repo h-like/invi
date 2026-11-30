@@ -38,11 +38,16 @@ public class InvitationService {
     /** Jackson 2 — matches Hibernate's JSON column mapping. See JacksonConfig. */
     private final ObjectMapper entityJsonMapper;
     private final MediaLifecycle lifecycle;
+    private final InvitationQuota quota;
     private final InvitationAccess access;
 
     @Transactional
     public InvitationDto create(UUID memberId, CreateInvitationRequest request) {
+        // Under the shared lock, so two tabs creating at once cannot both slip past the count.
         lifecycle.lock();
+        if (invitationRepository.countByMemberId(memberId) >= quota.maxPerMember()) {
+            throw new ConflictException("청첩장은 계정당 " + quota.maxPerMember() + "개까지 만들 수 있어요. 쓰지 않는 청첩장 삭제는 개인정보처리방침의 문의처로 요청해 주세요.");
+        }
         if (invitationRepository.existsBySlug(request.slug())) {
             throw new ConflictException("이미 사용 중인 슬러그입니다: " + request.slug());
         }
@@ -166,12 +171,12 @@ public class InvitationService {
         return flushedDto(invitation, memberId);
     }
 
-    /** Idempotent: unpublishing a draft changes nothing, so its version stays put. */
+    /** Idempotent: unpublishing anything but a published invitation changes nothing, version included. */
     @Transactional
     public InvitationDto unpublish(UUID memberId, UUID id) {
         lifecycle.lock();
         Invitation invitation = access.requireEditor(memberId, id);
-        if (invitation.getStatus() != InvitationStatus.DRAFT) {
+        if (invitation.getStatus() == InvitationStatus.PUBLISHED) {
             invitation.markSavedBy(memberRepository.getReferenceById(memberId));
         }
         invitation.unpublish();

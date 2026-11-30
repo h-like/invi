@@ -17,6 +17,7 @@ import com.invi.api.media.MediaService;
 import com.invi.api.rsvp.RsvpService;
 import com.invi.api.template.Template;
 import com.invi.api.template.TemplateRepository;
+import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,6 +47,7 @@ class CoEditorIntegrationTest {
     @Autowired private InvitationRepository invitations;
     @Autowired private MemberRepository members;
     @Autowired private TemplateRepository templates;
+    @Autowired private EntityManager entityManager;
 
     private UUID ownerId;
     private UUID partnerId;
@@ -171,6 +173,38 @@ class CoEditorIntegrationTest {
 
         assertThatThrownBy(() -> coEditors.accept(partnerId, token)).isInstanceOf(NotFoundException.class);
         assertThat(coEditors.status(ownerId, id).inviteToken()).isNull();
+    }
+
+    /** An entity read before the revoke must not write the old token back when it is saved. */
+    @Test
+    void aFlushOfAnOlderCopyCannotBringARevokedLinkBack() {
+        String token = coEditors.openInvite(ownerId, id).token();
+        Invitation older = invitations.findById(id).orElseThrow();
+        assertThat(older.getCoEditorInviteToken()).isEqualTo(token);
+        entityManager.detach(older);
+        coEditors.revokeInvite(ownerId, id);
+
+        older.updateWeddingDate(LocalDate.of(2999, 2, 2));
+        invitations.saveAndFlush(older);
+        entityManager.clear();
+
+        assertThat(invitations.findById(id).orElseThrow().getWeddingDate()).isEqualTo(LocalDate.of(2999, 2, 2));
+        assertThat(invitations.findByCoEditorInviteToken(token)).isEmpty();
+    }
+
+    /** Unpublishing a page that is not published changes nothing, so it names nobody and keeps the version. */
+    @Test
+    void unpublishingAnArchivedInvitationRecordsNoSaver() {
+        invitePartner();
+        entityManager.createQuery("update Invitation i set i.status = :s where i.id = :id")
+                .setParameter("s", InvitationStatus.ARCHIVED).setParameter("id", id).executeUpdate();
+        entityManager.clear();
+
+        InvitationDto dto = invitationService.unpublish(partnerId, id);
+
+        assertThat(dto.status()).isEqualTo(InvitationStatus.ARCHIVED);
+        assertThat(dto.version()).isZero();
+        assertThat(invitations.findById(id).orElseThrow().getLastSavedBy()).isNull();
     }
 
     @Test

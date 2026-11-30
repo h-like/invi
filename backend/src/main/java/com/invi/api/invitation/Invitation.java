@@ -86,16 +86,18 @@ public class Invitation extends BaseEntity {
      * Key to the private review view ({@code /r/{token}}). Written only through
      * {@link InvitationRepository#updateReviewToken}, never via this entity, so making or revoking
      * a link never bumps {@link #version} and the editor's next page save is not refused as stale.
+     * Not updatable, so flushing this entity can never write back a token read before a change.
      */
-    @Column(name = "review_token", unique = true, length = 64)
+    @Column(name = "review_token", unique = true, length = 64, updatable = false)
     private String reviewToken;
 
     /**
      * Single-use key to the co-editor invite page ({@code /join/{token}}). Like
      * {@link #reviewToken}, written only through {@link InvitationRepository#updateCoEditorInviteToken}
-     * so opening or closing an invite never makes another tab's save stale.
+     * so opening or closing an invite never makes another tab's save stale, and not updatable so a
+     * flush can never bring a used or revoked invite back.
      */
-    @Column(name = "co_editor_invite_token", unique = true, length = 64)
+    @Column(name = "co_editor_invite_token", unique = true, length = 64, updatable = false)
     private String coEditorInviteToken;
 
     /** Who made the last change (owner or co-editor); a stale save is told who saved first. */
@@ -107,9 +109,14 @@ public class Invitation extends BaseEntity {
         this.status = InvitationStatus.PUBLISHED;
     }
 
-    /** Back to a draft: the public link stops working, RSVPs and guestbook entries are kept. */
+    /**
+     * Back to a draft: the public link stops working, RSVPs and guestbook entries are kept.
+     * Only a published invitation changes; a draft or archived one is left as it is.
+     */
     public void unpublish() {
-        this.status = InvitationStatus.DRAFT;
+        if (this.status == InvitationStatus.PUBLISHED) {
+            this.status = InvitationStatus.DRAFT;
+        }
     }
 
     /**

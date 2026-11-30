@@ -223,7 +223,23 @@ test('other 409s, such as photos being cleaned up, stay ordinary save failures',
     updatePageData: async () => { throw fenced },
     publishInvitation: async () => invitation(),
   }))
-  assert.equal((await controller.run(invitation(), draft(), false)).kind, 'save-failed')
+  assert.deepEqual(await controller.run(invitation(), draft(), false), { kind: 'save-failed', detail: '정리 중이거나 삭제된 사진이 포함되어 있습니다.', rejected: true })
+})
+
+test('a refused save (4xx) is marked rejected and is not remembered as possibly landed', async () => {
+  let calls = 0
+  const controller = createInvitationPersistence(stub({
+    updatePageData: async () => {
+      calls++
+      if (calls === 1) throw Object.assign(new Error('로그인이 필요합니다.'), { status: 401 })
+      throw Object.assign(new Error('stale'), { status: 409, code: STALE_VERSION })
+    },
+    getInvitation: async () => { throw new Error('a refused save never landed: no read-back') },
+  }))
+  assert.deepEqual(await controller.run(invitation(), draft(), false), { kind: 'save-failed', detail: '로그인이 필요합니다.', rejected: true })
+  // A later stale refusal is someone else's save, not this tab's refused one.
+  assert.equal((await controller.run(invitation(), draft(), false)).kind, 'stale')
+  assert.equal(calls, 2)
 })
 
 test('a publish applied despite a lost response is confirmed instead of left for a stale retry', async () => {
@@ -555,4 +571,52 @@ test('a refused unpublish (4xx) is not remembered as a possibly landed write', a
   }))
   await controller.unpublish(published)
   assert.equal((await controller.run(published, draft(), false)).kind, 'stale')
+})
+
+test('an unpublish on top of this tab’s lost page save is its own', async () => {
+  const published = { ...invitation(), status: 'PUBLISHED' as const }
+  const edited = draft('고친 이름')
+  const controller = createInvitationPersistence(stub({
+    updatePageData: async () => { throw new TypeError('Failed to fetch') },
+    unpublishInvitation: async () => ({ ...invitation(edited), status: 'DRAFT', version: 5 }),
+  }))
+  assert.equal((await controller.run(published, edited, false)).kind, 'save-failed')
+  const result = await controller.unpublish(published)
+  assert.equal(result.kind === 'unpublished' && result.own, true)
+})
+
+test('an unpublish on top of this tab’s lost date save is its own', async () => {
+  const published = { ...invitation(), status: 'PUBLISHED' as const }
+  const controller = createInvitationPersistence(stub({
+    updateWeddingDate: async () => { throw new TypeError('Failed to fetch') },
+    unpublishInvitation: async () => ({ ...published, weddingDate: '2027-06-01', status: 'DRAFT', version: 5 }),
+  }))
+  assert.equal((await controller.saveWeddingDate(published, '2027-06-01')).kind, 'failed')
+  const result = await controller.unpublish(published)
+  assert.equal(result.kind === 'unpublished' && result.own, true)
+})
+
+test('two steps past a lost page save that is not visible is another device’s save', async () => {
+  const published = { ...invitation(), status: 'PUBLISHED' as const }
+  const controller = createInvitationPersistence(stub({
+    updatePageData: async () => { throw new TypeError('Failed to fetch') },
+    unpublishInvitation: async () => ({ ...invitation(draft('다른 기기')), status: 'DRAFT', version: 5 }),
+  }))
+  await controller.run(published, draft('고친 이름'), false)
+  const result = await controller.unpublish(published)
+  assert.equal(result.kind === 'unpublished' && result.own, false)
+})
+
+test('two steps past a lost unpublish is another device’s save, though the copy is a draft', async () => {
+  const published = { ...invitation(), status: 'PUBLISHED' as const }
+  let calls = 0
+  const controller = createInvitationPersistence(stub({
+    unpublishInvitation: async () => {
+      if (++calls === 1) throw new TypeError('Failed to fetch')
+      return { ...invitation(draft('다른 기기')), status: 'DRAFT', version: 5 }
+    },
+  }))
+  assert.equal((await controller.unpublish(published)).kind, 'failed')
+  const result = await controller.unpublish(published)
+  assert.equal(result.kind === 'unpublished' && result.own, false)
 })
