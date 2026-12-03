@@ -1,6 +1,8 @@
 package com.invi.api.account;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -19,6 +21,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -63,7 +66,7 @@ class LocalAuthRegistrationPolicyTest {
     @Test
     void loginRemainsPublicWhenRegistrationIsDisabled() throws Exception {
         var request = new LocalAuthController.LoginRequest("owner@example.test", "test-password");
-        when(localAuthService.login(request)).thenReturn(new LocalAuthController.TokenResponse("test-token"));
+        when(localAuthService.login(eq(request), any())).thenReturn(new LocalAuthController.TokenResponse("test-token"));
 
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
                         {"email":"owner@example.test","password":"test-password"}
@@ -71,7 +74,7 @@ class LocalAuthRegistrationPolicyTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").value("test-token"));
 
-        verify(localAuthService).login(request);
+        verify(localAuthService).login(eq(request), any());
         verifyNoMoreInteractions(localAuthService);
     }
 
@@ -79,11 +82,13 @@ class LocalAuthRegistrationPolicyTest {
     void explicitlyEnabledRegistrationPreservesNormalFlow() {
         var request = new LocalAuthController.RegisterRequest("new@example.test", "test-password", "New owner", true);
         var response = new LocalAuthController.TokenResponse("test-token");
-        when(localAuthService.register(request)).thenReturn(response);
+        var http = new MockHttpServletRequest();
+        http.setRemoteAddr("203.0.113.7");
+        when(localAuthService.register(request, "203.0.113.7")).thenReturn(response);
 
-        assertThat(new LocalAuthController(localAuthService, true).register(request)).isSameAs(response);
+        assertThat(new LocalAuthController(localAuthService, true).register(request, http)).isSameAs(response);
 
-        verify(localAuthService).register(request);
+        verify(localAuthService).register(request, "203.0.113.7");
     }
 
     @Test

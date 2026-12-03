@@ -6,3 +6,6 @@
 
 # Claude Code 개인 설정
 .claude/settings.local.json
+
+# DB 백업 — 실제 개인정보 (docs/DB_BACKUP.md). 저장소 밖에 두는 것이 원칙이고 이건 실수 방지용
+*.dump
