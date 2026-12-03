@@ -53,6 +53,14 @@ docker run --rm -v C:\invi-backups:/backup postgres:16-alpine pg_restore --list 
 
 로컬 docker DB(`docker compose up -d`, 호스트 포트 5433)에 **별도 DB**를 만들어 복구한다. 개발용 `invi` DB를 덮어쓰지 않는다.
 
+> **복구할 서버는 운영과 메이저 버전이 같거나 높아야 한다.** compose DB는 PostgreSQL 16이다. 운영(Neon)이 17 이상이면 그 덤프에는 16이 모르는 설정(예: `SET transaction_timeout`)이 들어 있어 `pg_restore`가 오류를 내며 일부만 복구한다. 그때는 compose DB 대신 같은 버전의 일회용 컨테이너에 복구한다.
+>
+> ```powershell
+> docker run -d --name invi-restore -e POSTGRES_USER=invi -e POSTGRES_PASSWORD=invi -e POSTGRES_DB=invi_restore -p 5434:5432 postgres:17-alpine
+> ```
+>
+> 아래 명령에서 포트를 `5434`로 바꾸고 1번(`createdb`)은 건너뛴다. 끝나면 5번 대신 `docker rm -f invi-restore`로 지운다. `pg_restore`가 `errors ignored on restore`를 출력하면 실패로 본다.
+
 1. 빈 DB 만들기
 
    ```powershell

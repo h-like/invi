@@ -17,6 +17,7 @@ public class LocalAuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AuthRateLimiter rateLimiter;
+    private volatile String dummyHash;
 
     /** Signup over HTTP: a taken email counts too, so the answer cannot be used to list accounts. */
     public LocalAuthController.TokenResponse register(
@@ -77,12 +78,30 @@ public class LocalAuthService {
     public LocalAuthController.TokenResponse login(LocalAuthController.LoginRequest request) {
         Member member = memberRepository.findByProviderAndProviderId(AuthProvider.LOCAL, normalizeEmail(request.email()))
                 .orElse(null);
-        if (request.password().getBytes(StandardCharsets.UTF_8).length > 72
-                || member == null || member.getPasswordHash() == null
-                || !passwordEncoder.matches(request.password(), member.getPasswordHash())) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다.");
+        if (request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw wrongCredentials();
+        }
+        String hash = member == null ? null : member.getPasswordHash();
+        // Always run one hash check, so an unknown email is not answered faster than a real one.
+        boolean matches = passwordEncoder.matches(request.password(), hash == null ? dummyHash() : hash);
+        if (hash == null || !matches) {
+            throw wrongCredentials();
         }
         return new LocalAuthController.TokenResponse(jwtService.issue(member.getId()));
+    }
+
+    private static ResponseStatusException wrongCredentials() {
+        return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다.");
+    }
+
+    /** Made by the same encoder, so checking against it costs the same as against a real hash. */
+    private String dummyHash() {
+        String hash = dummyHash;
+        if (hash == null) {
+            hash = passwordEncoder.encode("invi-timing-equalizer");
+            dummyHash = hash;
+        }
+        return hash;
     }
 
     private static void requireHashablePassword(String password) {

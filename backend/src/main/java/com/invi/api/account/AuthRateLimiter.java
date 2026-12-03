@@ -95,8 +95,9 @@ class AuthRateLimiter {
         Instant oldestAllowed = now.minus(window);
         while (!log.isEmpty() && !log.peekFirst().isAfter(oldestAllowed)) log.pollFirst();
         if (log.size() < limit) return;
-        long seconds = Duration.between(now, log.peekFirst().plus(window)).toSeconds();
-        throw new TooManyRequestsException(Math.max(1, seconds), message);
+        // Rounded up: a client that waits exactly this long must find the slot free.
+        long millis = Duration.between(now, log.peekFirst().plus(window)).toMillis();
+        throw new TooManyRequestsException(Math.max(1, (millis + 999) / 1000), message);
     }
 
     private static void add(Map<Object, Deque<Instant>> logs, Object key, Instant now) {

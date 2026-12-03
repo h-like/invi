@@ -2,6 +2,7 @@ package com.invi.api.account;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 import com.invi.api.common.ConflictException;
@@ -50,6 +51,22 @@ class LocalAuthServiceTest {
         assertThatThrownBy(() -> service.register(new LocalAuthController.RegisterRequest("user@example.com", "password123", "User", true)))
                 .isInstanceOf(ConflictException.class);
         verify(repository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void unknownEmailStillRunsOneHashCheck() {
+        BCryptPasswordEncoder spyEncoder = spy(new BCryptPasswordEncoder(4));
+        LocalAuthService timed = new LocalAuthService(repository, spyEncoder, jwt, limiter);
+        when(repository.findByProviderAndProviderId(AuthProvider.LOCAL, "nobody@example.com")).thenReturn(Optional.empty());
+        Member social = Member.builder().build();
+        when(repository.findByProviderAndProviderId(AuthProvider.LOCAL, "social@example.com")).thenReturn(Optional.of(social));
+
+        assertThatThrownBy(() -> timed.login(new LocalAuthController.LoginRequest("nobody@example.com", "password123")))
+                .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> timed.login(new LocalAuthController.LoginRequest("social@example.com", "password123")))
+                .isInstanceOf(ResponseStatusException.class);
+        verify(spyEncoder, times(2)).matches(eq("password123"), any());
+        verify(jwt, never()).issue(any());
     }
 
     @Test

@@ -37,6 +37,19 @@ class AuthRateLimiterTest {
     }
 
     @Test
+    void retryAfterRoundsUpSoWaitingThatLongIsEnough() {
+        AuthRateLimiter limiter = limiter(1000);
+        for (int i = 0; i < 10; i++) limiter.acquireLogin("a@x.test", "1.1.1.1");
+        clock.advance(Duration.ofMinutes(10).minusMillis(9_400));
+
+        assertThatThrownBy(() -> limiter.acquireLogin("a@x.test", "1.1.1.1"))
+                .isInstanceOfSatisfying(TooManyRequestsException.class,
+                        ex -> assertThat(ex.getRetryAfterSeconds()).isEqualTo(10));
+        clock.advance(Duration.ofSeconds(10));
+        assertThatCode(() -> limiter.acquireLogin("a@x.test", "1.1.1.1")).doesNotThrowAnyException();
+    }
+
+    @Test
     void blockedLoginOpensAgainExactlyWhenTheOldestFailureLeavesTheWindow() {
         AuthRateLimiter limiter = limiter(1000);
         for (int i = 0; i < 10; i++) limiter.acquireLogin("a@x.test", "1.1.1.1");
