@@ -81,5 +81,5 @@ cd backend; ./gradlew test
 - [ ] `@DataJpaTest`로 새 제약(유니크·CHECK·NOT NULL)과 정렬 조회 테스트.
 - [ ] 청첩장 종속 테이블이면 만료 삭제 테스트(`InvitationExpiryTransactionsIntegrationTest`)에 그 테이블 행이 지워지는 경우 추가.
 - [ ] `FlywayLegacyBaselineTest`가 여전히 통과(V2 이후 변경이 legacy baseline 경로와 충돌하지 않는지).
-- [ ] 로컬 DB가 "non-empty schema without a schema history table"로 거절하면 CLAUDE.md의 "로컬 DB가 Flyway 오류로 기동을 거절할 때" 절차. `docker compose down -v`는 로컬 데이터를 지우므로 사용자에게 먼저 묻는다.
+- [ ] 로컬 DB가 "non-empty schema without a schema history table"로 거절하면(`bootRun`·`./gradlew test`가 docker의 같은 DB를 쓴다) Flyway 이전 `ddl-auto`로 만든 DB다. 데이터가 필요 없으면 `docker compose down -v && docker compose up -d`(볼륨 삭제 — 로컬 데이터를 지우므로 사용자에게 먼저 묻는다), 남기려면 `SPRING_FLYWAY_BASELINE_ON_MIGRATE=true`로 한 번 기동한 뒤 변수 없이 다시 띄운다. 이 변수는 **한 번 쓰고 반드시 지운다** — 켜 둔 채면 잘못 가리킨 다른 비어 있지 않은 DB도 V1로 표시하고 V2를 실행해 버린다. Flyway 이전에 딴 브랜치는 `ddl-auto: update`로 마이그레이션 밖 변경을 남기므로 main을 받은 뒤 실행한다.
 - [ ] 프론트 타입을 바꿨으면 `cd frontend; npm run build`.
